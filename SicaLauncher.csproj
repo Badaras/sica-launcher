@@ -9,9 +9,10 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>SicaLauncher</AssemblyName>
     <RootNamespace>SicaLauncher</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Product>SICA Launcher</Product>
     <Description>Configurador e Launcher automático do ambiente SICA (VS Code + WildFly 18 + Java 8)</Description>
+    <ApplicationIcon>Assets\sica.ico</ApplicationIcon>
 
     <!-- Single-file self-contained publish defaults -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -21,5 +22,10 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\sica.ico" />
+    <Resource Include="Assets\sica-logo.png" />
+  </ItemGroup>
 
 </Project>
