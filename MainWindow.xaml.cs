@@ -1,10 +1,10 @@
-using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Threading;
+using SicaLauncher.Dialogs;
 using SicaLauncher.Models;
 using SicaLauncher.Services;
 using Brush = System.Windows.Media.Brush;
@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _tailCts;
     private bool _isBusy;
     private bool _suppressPathEvents;
+    private bool _promptedMissingOnStartup;
 
     private static readonly Brush BrushOk = new SolidColorBrush(Color.FromRgb(16, 185, 129));
     private static readonly Brush BrushWarn = new SolidColorBrush(Color.FromRgb(245, 158, 11));
@@ -50,6 +51,15 @@ public partial class MainWindow : Window
             Log("INFO", $"SICA Launcher iniciado em: {exeDir}");
             await RescanAsync();
             _liveTimer.Start();
+
+            // Se faltar alguma ferramenta oficial, pergunta automaticamente se deseja baixar dos sites oficiais
+            if (!_promptedMissingOnStartup)
+            {
+                _promptedMissingOnStartup = true;
+                var missing = GetMissingOfficialTools();
+                if (missing.Count > 0)
+                    await PromptAndDownloadToolsAsync(missing);
+            }
         };
 
         Closing += (_, _) =>
@@ -61,7 +71,7 @@ public partial class MainWindow : Window
         };
     }
 
-    // ==================== LOGGING ====================
+    // ==================== LOGGING & PROGRESS ====================
 
     private void Log(string level, string message)
     {
@@ -85,11 +95,20 @@ public partial class MainWindow : Window
 
             ConsoleDoc.Blocks.Add(p);
 
-            // Limita histórico para manter memória leve
             while (ConsoleDoc.Blocks.Count > 1200)
                 ConsoleDoc.Blocks.Remove(ConsoleDoc.Blocks.FirstBlock);
 
             ConsoleBox.ScrollToEnd();
+        });
+    }
+
+    private void SetDownloadProgress(bool visible, int percent = 0, string text = "")
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            DownloadProgressBarPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            PrgDownload.Value = percent;
+            TxtDownloadProgress.Text = text;
         });
     }
 
@@ -102,7 +121,6 @@ public partial class MainWindow : Window
         {
             _report = await EnvironmentDetector.DetectAllAsync(_config);
 
-            // Persiste caminhos válidos detectados automaticamente
             if (!string.IsNullOrWhiteSpace(_report.WorkspaceRoot)) _config.WorkspaceRoot = _report.WorkspaceRoot;
             if (!string.IsNullOrWhiteSpace(_report.Jdk8Path)) _config.Jdk8Path = _report.Jdk8Path;
             if (!string.IsNullOrWhiteSpace(_report.MavenPath)) _config.MavenPath = _report.MavenPath;
@@ -111,7 +129,7 @@ public partial class MainWindow : Window
             _config.Save();
 
             ApplyReportToUi();
-            Log("INFO", $"Diagnóstico concluído — Projeto: {(_report.ProjectCheck.Level == CheckLevel.Ok ? "OK" : "Pendente")} | JDK 8: {_report.Jdk8Version} | Maven: {_report.MavenVersion} | WildFly HTTP :{_report.HttpPort}");
+            Log("INFO", $"Diagnóstico concluído — Projeto: {(_report.ProjectCheck.Level == CheckLevel.Ok ? "OK" : "Pendente")} | JDK 8: {(string.IsNullOrEmpty(_report.Jdk8Version) ? "Ausente" : _report.Jdk8Version)} | Maven: {(string.IsNullOrEmpty(_report.MavenVersion) ? "Ausente" : _report.MavenVersion)} | WildFly: {(string.IsNullOrEmpty(_report.WildFlyPath) ? "Ausente" : $"HTTP :{_report.HttpPort}")}");
         }
         finally
         {
@@ -131,14 +149,22 @@ public partial class MainWindow : Window
 
             TxtJdk8Path.Text = _report.Jdk8Path;
             ApplyCard(CardJdk8, IconJdk8, SummaryJdk8, DetailJdk8, _report.Jdk8Check);
+            BtnDownloadJdk8.Visibility = _report.Jdk8Check.Level == CheckLevel.Error ? Visibility.Visible : Visibility.Collapsed;
 
             TxtMavenPath.Text = _report.MavenPath;
             ApplyCard(CardMaven, IconMaven, SummaryMaven, DetailMaven, _report.MavenCheck);
+            BtnDownloadMaven.Visibility = _report.MavenCheck.Level == CheckLevel.Error ? Visibility.Visible : Visibility.Collapsed;
 
             TxtWildFlyPath.Text = _report.WildFlyPath;
             ApplyCard(CardWildFly, IconWildFly, SummaryWildFly, DetailWildFly, _report.WildFlyCheck);
+            BtnDownloadWildFly.Visibility = _report.WildFlyCheck.Level == CheckLevel.Error ? Visibility.Visible : Visibility.Collapsed;
+            BtnConfigSicaDS.Visibility = (!string.IsNullOrWhiteSpace(_report.WildFlyPath) && !_report.HasSicaDS)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
             ApplyCard(CardVsCode, IconVsCode, SummaryVsCode, DetailVsCode, _report.VsCodeCheck);
+            BtnDownloadVsCode.Visibility = string.IsNullOrWhiteSpace(_report.VsCodeCmdPath) ? Visibility.Visible : Visibility.Collapsed;
+
             ApplyCard(CardSetup, IconSetup, null, DetailSetup, _report.WorkspaceSetupCheck);
 
             UpdateLivePills();
@@ -214,7 +240,7 @@ public partial class MainWindow : Window
             ? BrushOk
             : (_report.DeployMarkerState.Contains(".failed") ? BrushErr : BrushMuted);
 
-        BtnAutoSync.Content = _runner.IsAutoSyncRunning ? "🔄  Auto-Sync: ATIVO" : "🔄  Auto-Sync: OFF";
+        BtnAutoSync.Content = _runner.IsAutoSyncRunning ? "🔄 Auto-Sync: ATIVO" : "🔄 Auto-Sync: OFF";
         BtnAutoSync.BorderBrush = _runner.IsAutoSyncRunning ? BrushOk : new SolidColorBrush(Color.FromRgb(46, 64, 99));
 
         UpdateButtonsEnabled();
@@ -232,7 +258,8 @@ public partial class MainWindow : Window
     {
         bool ready = _report.CoreToolsReady;
         BtnRescan.IsEnabled = !_isBusy;
-        BtnAutoSetup.IsEnabled = !_isBusy && ready;
+        BtnDownloadMenu.IsEnabled = !_isBusy;
+        BtnAutoSetup.IsEnabled = !_isBusy;
         BtnLaunchAll.IsEnabled = !_isBusy && ready;
 
         BtnStartWildFly.IsEnabled = !_isBusy && ready && !_report.IsWildFlyRunning;
@@ -269,12 +296,137 @@ public partial class MainWindow : Window
         }
         finally
         {
+            SetDownloadProgress(false);
             _activeCts?.Dispose();
             _activeCts = null;
             SetBusy(false);
             await RescanAsync();
         }
     }
+
+    // ==================== OFFICIAL DOWNLOAD FLOW ====================
+
+    private List<OfficialToolInfo> GetMissingOfficialTools()
+    {
+        var list = new List<OfficialToolInfo>();
+        if (_report.Jdk8Check.Level == CheckLevel.Error) list.Add(OfficialDownloader.Jdk8Tool);
+        if (_report.MavenCheck.Level == CheckLevel.Error) list.Add(OfficialDownloader.MavenTool);
+        if (_report.WildFlyCheck.Level == CheckLevel.Error) list.Add(OfficialDownloader.WildFlyTool);
+        if (string.IsNullOrWhiteSpace(_report.VsCodeCmdPath)) list.Add(OfficialDownloader.VsCodeTool);
+        return list;
+    }
+
+    private async Task PromptAndDownloadToolsAsync(List<OfficialToolInfo> toolsToOffer)
+    {
+        if (toolsToOffer.Count == 0) return;
+
+        var dlg = new MissingToolsDialog(toolsToOffer) { Owner = this };
+        if (dlg.ShowDialog() != true) return;
+
+        var selected = dlg.SelectedTools;
+        if (selected.Count == 0) return;
+
+        if (dlg.ChosenAction == MissingToolsAction.OpenOfficialPages)
+        {
+            foreach (var tool in selected)
+                OfficialDownloader.OpenOfficialPage(tool, Log);
+            return;
+        }
+
+        if (dlg.ChosenAction == MissingToolsAction.DownloadAutomatic)
+        {
+            bool installedFreshWildFly = false;
+            await RunManagedTaskAsync("Baixando ferramentas oficiais...", async ct =>
+            {
+                SetDownloadProgress(true, 0, "Preparando download...");
+                foreach (var tool in selected)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    switch (tool.Key)
+                    {
+                        case "jdk8":
+                            var jdk = await OfficialDownloader.InstallJdk8Async(Log, (p, t) => SetDownloadProgress(true, p, t), ct);
+                            _config.Jdk8Path = jdk;
+                            break;
+                        case "maven":
+                            var mvn = await OfficialDownloader.InstallMavenAsync(Log, (p, t) => SetDownloadProgress(true, p, t), ct);
+                            _config.MavenPath = mvn;
+                            break;
+                        case "wildfly":
+                            var wf = await OfficialDownloader.InstallWildFlyAsync(Log, (p, t) => SetDownloadProgress(true, p, t), ct);
+                            _config.WildFlyPath = wf;
+                            installedFreshWildFly = true;
+                            break;
+                        case "vscode":
+                            var code = await OfficialDownloader.InstallVsCodeAsync(Log, (p, t) => SetDownloadProgress(true, p, t), ct);
+                            if (!string.IsNullOrWhiteSpace(code)) _config.VsCodePath = code;
+                            break;
+                    }
+                    _config.Save();
+                }
+            });
+
+            // Se acabou de baixar um WildFly 18 oficial zerado (sem SicaDS), oferece configurar o banco agora
+            if (installedFreshWildFly && !_report.HasSicaDS)
+                await OpenSicaDsDialogAsync();
+        }
+    }
+
+    private async Task OpenSicaDsDialogAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_report.WildFlyPath)) return;
+        var dlg = new SicaDsDialog { Owner = this };
+        if (dlg.ShowDialog() != true) return;
+
+        try
+        {
+            OfficialDownloader.ConfigureSicaDS(
+                _report.WildFlyPath,
+                dlg.Host,
+                dlg.Port,
+                dlg.Database,
+                dlg.DbUser,
+                dlg.DbPassword,
+                dlg.EncryptTrustCert,
+                Log);
+            await RescanAsync();
+        }
+        catch (Exception ex)
+        {
+            Log("ERR", $"Falha ao gravar SicaDS: {ex.Message}");
+        }
+    }
+
+    private async void BtnDownloadMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var missing = GetMissingOfficialTools();
+        // Se já tem tudo instalado, oferece todas as 4 ferramentas oficiais caso queira baixar versão nova
+        var toShow = missing.Count > 0
+            ? missing
+            : new List<OfficialToolInfo>
+            {
+                OfficialDownloader.Jdk8Tool,
+                OfficialDownloader.MavenTool,
+                OfficialDownloader.WildFlyTool,
+                OfficialDownloader.VsCodeTool
+            };
+        await PromptAndDownloadToolsAsync(toShow);
+    }
+
+    private async void BtnDownloadJdk8_Click(object sender, RoutedEventArgs e)
+        => await PromptAndDownloadToolsAsync(new List<OfficialToolInfo> { OfficialDownloader.Jdk8Tool });
+
+    private async void BtnDownloadMaven_Click(object sender, RoutedEventArgs e)
+        => await PromptAndDownloadToolsAsync(new List<OfficialToolInfo> { OfficialDownloader.MavenTool });
+
+    private async void BtnDownloadWildFly_Click(object sender, RoutedEventArgs e)
+        => await PromptAndDownloadToolsAsync(new List<OfficialToolInfo> { OfficialDownloader.WildFlyTool });
+
+    private async void BtnDownloadVsCode_Click(object sender, RoutedEventArgs e)
+        => await PromptAndDownloadToolsAsync(new List<OfficialToolInfo> { OfficialDownloader.VsCodeTool });
+
+    private async void BtnConfigSicaDS_Click(object sender, RoutedEventArgs e)
+        => await OpenSicaDsDialogAsync();
 
     // ==================== FOLDER BROWSERS ====================
 
@@ -337,6 +489,20 @@ public partial class MainWindow : Window
 
     private async void BtnAutoSetup_Click(object sender, RoutedEventArgs e)
     {
+        // Se faltar alguma ferramenta oficial, pergunta primeiro se quer baixar dos sites oficiais
+        var missing = GetMissingOfficialTools();
+        if (missing.Count > 0)
+        {
+            await PromptAndDownloadToolsAsync(missing);
+            if (!_report.CoreToolsReady) return;
+        }
+
+        if (!_report.CoreToolsReady)
+        {
+            MessageBox.Show("Selecione primeiro a pasta do Projeto SICA (e as ferramentas obrigatórias) antes de configurar.", "Itens pendentes", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         await RunManagedTaskAsync("Configurando ambiente completo...", async ct =>
         {
             Log("INFO", "=== INICIANDO CONFIGURAÇÃO AUTOMÁTICA (1-CLIQUE) ===");
@@ -345,7 +511,7 @@ public partial class MainWindow : Window
             if (!_report.HasIgnorarTarefasPeriodicas)
             {
                 if (_report.IsWildFlyRunning)
-                    Log("WARN", "WildFly está rodando — pare o servidor ou rode a configuração novamente para gravar IGNORAR_TAREFAS_PERIODICAS=true no standalone.xml.");
+                    Log("WARN", "WildFly está rodando — pare o servidor e clique novamente para gravar IGNORAR_TAREFAS_PERIODICAS=true no standalone.xml.");
                 else
                     VsCodeConfigGenerator.EnsureIgnorarTarefasPeriodicasInXml(_report, Log);
             }
@@ -366,7 +532,6 @@ public partial class MainWindow : Window
         {
             Log("INFO", "=== INICIAR SICA COMPLETO ===");
 
-            // 1. Garante .vscode e pastas C:\DESE
             if (!_report.HasVsCodeFolder || !_report.VsCodePathsUpToDate || !_report.HasDeseApkDir || !_report.HasDeseSiscomexLogDir)
             {
                 Log("INFO", "Passo 1/4: Configurando .vscode e pastas auxiliares...");
@@ -375,7 +540,6 @@ public partial class MainWindow : Window
                     VsCodeConfigGenerator.EnsureIgnorarTarefasPeriodicasInXml(_report, Log);
             }
 
-            // 2. Se ainda não existe EAR compilado, roda o build Maven
             if (string.IsNullOrEmpty(_report.LatestEarPath))
             {
                 Log("INFO", "Passo 2/4: EAR não encontrado — executando Build Maven (JDK 8)...");
@@ -386,7 +550,6 @@ public partial class MainWindow : Window
                 Log("INFO", $"Passo 2/4: EAR já encontrado ({Path.GetFileName(_report.LatestEarPath)}).");
             }
 
-            // 3. Se não existe deploy exploded ainda, prepara deploy exploded
             EnvironmentDetector.RefreshLiveStatus(_report);
             if (!_report.HasExplodedDeploy)
             {
@@ -398,7 +561,6 @@ public partial class MainWindow : Window
                 Log("INFO", "Passo 3/4: Deploy exploded já existe.");
             }
 
-            // 4. Sobe WildFly (se ainda parado) e abre VS Code
             if (!_report.IsWildFlyRunning)
             {
                 Log("INFO", "Passo 4/4: Subindo WildFly em modo debug (8787)...");
@@ -417,57 +579,25 @@ public partial class MainWindow : Window
     }
 
     private async void BtnStartWildFly_Click(object sender, RoutedEventArgs e)
-    {
-        await RunManagedTaskAsync("Iniciando WildFly 18...", async ct =>
-        {
-            await _runner.StartWildFlyAsync(_report, waitForDeploy: true, Log, ct);
-        });
-    }
+        => await RunManagedTaskAsync("Iniciando WildFly 18...", ct => _runner.StartWildFlyAsync(_report, waitForDeploy: true, Log, ct));
 
     private async void BtnStopWildFly_Click(object sender, RoutedEventArgs e)
-    {
-        await RunManagedTaskAsync("Parando WildFly 18...", async ct =>
-        {
-            await _runner.StopWildFlyAsync(_report, Log, ct);
-        });
-    }
+        => await RunManagedTaskAsync("Parando WildFly 18...", ct => _runner.StopWildFlyAsync(_report, Log, ct));
 
     private async void BtnBuild_Click(object sender, RoutedEventArgs e)
-    {
-        await RunManagedTaskAsync("Build Maven (clean install)...", async ct =>
-        {
-            await _runner.BuildMavenAsync(_report, Log, ct);
-        });
-    }
+        => await RunManagedTaskAsync("Build Maven (clean install)...", ct => _runner.BuildMavenAsync(_report, Log, ct));
 
     private async void BtnDeploy_Click(object sender, RoutedEventArgs e)
-    {
-        await RunManagedTaskAsync("Deploy Exploded...", async ct =>
-        {
-            await _runner.RunDeployScriptAsync(_report, "Completo", Log, ct);
-        });
-    }
+        => await RunManagedTaskAsync("Deploy Exploded...", ct => _runner.RunDeployScriptAsync(_report, "Completo", Log, ct));
 
     private async void BtnRedeploy_Click(object sender, RoutedEventArgs e)
-    {
-        await RunManagedTaskAsync("Redeploy Rápido...", async ct =>
-        {
-            await _runner.RunDeployScriptAsync(_report, "Redeploy", Log, ct);
-        });
-    }
+        => await RunManagedTaskAsync("Redeploy Rápido...", ct => _runner.RunDeployScriptAsync(_report, "Redeploy", Log, ct));
 
     private void BtnAutoSync_Click(object sender, RoutedEventArgs e)
-    {
-        _runner.ToggleAutoSync(_report, Log, () => Dispatcher.BeginInvoke(UpdateLivePills));
-    }
+        => _runner.ToggleAutoSync(_report, Log, () => Dispatcher.BeginInvoke(UpdateLivePills));
 
     private async void BtnTestDS_Click(object sender, RoutedEventArgs e)
-    {
-        await RunManagedTaskAsync("Testando SicaDS...", async ct =>
-        {
-            await _runner.TestSicaDSAsync(_report, Log, ct);
-        });
-    }
+        => await RunManagedTaskAsync("Testando SicaDS...", ct => _runner.TestSicaDSAsync(_report, Log, ct));
 
     private async void BtnCleanServer_Click(object sender, RoutedEventArgs e)
     {
@@ -478,20 +608,11 @@ public partial class MainWindow : Window
             MessageBoxImage.Question);
 
         if (confirm != MessageBoxResult.Yes) return;
-
-        await RunManagedTaskAsync("Limpando servidor WildFly...", async ct =>
-        {
-            await _runner.CleanServerAsync(_report, Log, ct);
-        });
+        await RunManagedTaskAsync("Limpando servidor WildFly...", ct => _runner.CleanServerAsync(_report, Log, ct));
     }
 
     private async void BtnMetamodelo_Click(object sender, RoutedEventArgs e)
-    {
-        await RunManagedTaskAsync("Gerando Metamodelo JPA...", async ct =>
-        {
-            await _runner.GenerateMetamodeloAsync(_report, Log, ct);
-        });
-    }
+        => await RunManagedTaskAsync("Gerando Metamodelo JPA...", ct => _runner.GenerateMetamodeloAsync(_report, Log, ct));
 
     private void BtnOpenVsCode_Click(object sender, RoutedEventArgs e) => ProcessRunner.OpenVsCode(_report, Log);
     private void BtnOpenBrowser_Click(object sender, RoutedEventArgs e) => ProcessRunner.OpenBrowser(_report, Log);
@@ -503,7 +624,6 @@ public partial class MainWindow : Window
     }
 
     private void BtnClearLog_Click(object sender, RoutedEventArgs e) => ConsoleDoc.Blocks.Clear();
-
     private void BtnCancelTask_Click(object sender, RoutedEventArgs e) => _activeCts?.Cancel();
 
     // ==================== LIVE SERVER.LOG TAIL ====================
@@ -514,7 +634,7 @@ public partial class MainWindow : Window
         {
             _tailCts.Cancel();
             _tailCts = null;
-            BtnTailLog.Content = "📄  Acompanhar server.log";
+            BtnTailLog.Content = "📄 Acompanhar server.log";
             Log("INFO", "Acompanhamento de server.log encerrado.");
             return;
         }
@@ -529,7 +649,7 @@ public partial class MainWindow : Window
 
         _tailCts = new CancellationTokenSource();
         var ct = _tailCts.Token;
-        BtnTailLog.Content = "⏹  Parar server.log";
+        BtnTailLog.Content = "⏹ Parar server.log";
         Log("INFO", $"Acompanhando {logFile}...");
 
         _ = Task.Run(async () =>
@@ -539,11 +659,10 @@ public partial class MainWindow : Window
                 using var fs = new FileStream(logFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using var sr = new StreamReader(fs, Encoding.UTF8);
 
-                // Começa nos últimos ~16 KB para não travar com logs antigos gigantes
                 if (fs.Length > 16384)
                 {
                     fs.Seek(-16384, SeekOrigin.End);
-                    await sr.ReadLineAsync(); // descarta linha parcial
+                    await sr.ReadLineAsync();
                 }
 
                 while (!ct.IsCancellationRequested)

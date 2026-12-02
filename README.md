@@ -12,6 +12,9 @@ Aplicativo desktop Windows (**C# / WPF / .NET 8**) empacotado em **um único exe
   - VS Code e extensões (`vscjava.vscode-java-pack`, `redhat.vscode-xml` e alerta/remoção de conflito com `oracle.oracle-java`)
 - **Suporte a pastas/discos separados:** o projeto e o `.exe` podem ficar em `D:\...` enquanto WildFly, JDK 8 e Maven ficam em `C:\...` (ou vice-versa).
 - **Sem sujar o Git:** quando usado dentro de um repositório Git, adiciona `.vscode/` e `SicaLauncher.exe` em `.git/info/exclude` (exclusão local, sem alterar `.gitignore`).
+- **Download automático dos sites oficiais (quando faltar alguma ferramenta):**
+  - Ao abrir, se faltar **JDK 8**, **Maven**, **WildFly 18** ou **VS Code**, o launcher pergunta se você quer baixar e instalar automaticamente direto das fontes oficiais (Eclipse Adoptium, Apache Archive, JBoss e Microsoft) em `C:\sica-tools\` (sem exigir permissão de administrador) ou abrir as páginas oficiais no navegador.
+  - Se baixar o **WildFly 18** oficial zerado, ele já instala o driver oficial `mssql-jdbc-13.2.1.jre8.jar`, configura `AMBIENTE=DESE` + `IGNORAR_TAREFAS_PERIODICAS=true` e abre uma janela local para configurar o datasource `java:/SicaDS` no `standalone.xml` (sem salvar senhas no Git).
 - **Configuração 1-clique:** cria `C:\DESE\apk` e `C:\DESE\log\siscomex`, gera `.vscode/` (`settings.json`, `tasks.json`, `launch.json`, `extensions.json` e `scripts/`), ativa `IGNORAR_TAREFAS_PERIODICAS=true` (com backup do `standalone.xml`) e ajusta as extensões do VS Code.
 - **Operação 1-clique no dia a dia:** Iniciar SICA completo, Iniciar/Parar WildFly (debug `8787`), Build Maven, Deploy Exploded, Redeploy Rápido, Auto-Sync (`.xhtml`/`.js`/`.css` + `.class`), Testar `SicaDS`, Limpar Servidor, Metamodelo JPA, Abrir VS Code, Abrir Navegador e acompanhar `server.log` ao vivo.
 
@@ -25,10 +28,14 @@ sica-launcher/
 ├── GlobalUsings.cs                  # Usings globais
 ├── App.xaml / App.xaml.cs           # Tema escuro e estilos de botões/inputs
 ├── MainWindow.xaml / .xaml.cs       # Interface do launcher, eventos e tail de server.log
+├── Dialogs/
+│   ├── MissingToolsDialog.xaml/.cs  # Prompt automático para baixar ferramentas dos sites oficiais
+│   └── SicaDsDialog.xaml/.cs        # Formulário local para configurar datasource java:/SicaDS
 ├── Models/
 │   └── LauncherConfig.cs            # Persistência (%APPDATA%\SicaLauncher\config.json) e modelo de diagnóstico
 ├── Services/
 │   ├── EnvironmentDetector.cs       # Scanner automático (SICA, JDK 8, Maven, WildFly, VS Code, portas)
+│   ├── OfficialDownloader.cs        # Download com progresso dos sites oficiais (Adoptium, Apache, JBoss, VS Code)
 │   ├── VsCodeConfigGenerator.cs     # Gerador de .vscode/*, scripts .ps1, .git/info/exclude e standalone.xml
 │   └── ProcessRunner.cs             # Execução de Maven, WildFly, Deploy, Auto-Sync, CLI (SicaDS/shutdown)
 ├── build.ps1                        # Script rápido para gerar publish\SicaLauncher.exe

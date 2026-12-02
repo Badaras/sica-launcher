@@ -1,0 +1,69 @@
+<Window x:Class="SicaLauncher.Dialogs.SicaDsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Configurar Datasource java:/SicaDS (Local)"
+        Width="480" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{StaticResource BgPrimary}"
+        Foreground="{StaticResource TextPrimary}"
+        FontFamily="Segoe UI">
+
+    <Border Padding="20">
+        <StackPanel>
+            <TextBlock Text="Configurar Banco de Dados (java:/SicaDS)" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
+            <TextBlock Text="Gravado somente no standalone.xml local deste WildFly. Nunca é salvo no Git ou em logs."
+                       FontSize="11.5" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="95"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Host / IP do SQL Server (Dev/Homolog)" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtHost" Style="{StaticResource DarkTextBoxStyle}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Porta" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtPort" Text="1433" Style="{StaticResource DarkTextBoxStyle}"/>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="Nome do Banco (databaseName)" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+            <TextBox x:Name="TxtDatabase" Style="{StaticResource DarkTextBoxStyle}" Margin="0,0,0,10"/>
+
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Usuário" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtUser" Style="{StaticResource DarkTextBoxStyle}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Senha" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                    <PasswordBox x:Name="TxtPass"
+                                 Background="#0D1526" Foreground="#E2E8F0" CaretBrush="#38BDF8"
+                                 BorderBrush="#263450" BorderThickness="1" Padding="8,5" FontSize="12" Height="30"/>
+                </StackPanel>
+            </Grid>
+
+            <CheckBox x:Name="ChkEncrypt" IsChecked="True" Foreground="#CBD5E1" FontSize="11.5" Margin="0,2,0,14"
+                      Content="Adicionar encrypt=true;trustServerCertificate=true (recomendado p/ SQL Server 2022)"/>
+
+            <Border Background="#2D1B12" BorderBrush="#B45309" BorderThickness="1" CornerRadius="6" Padding="9,7" Margin="0,0,0,14">
+                <TextBlock Text="⚠ Use somente banco de desenvolvimento ou homologação. Nunca aponte para produção."
+                           FontSize="11.5" Foreground="#FCD34D" TextWrapping="Wrap"/>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Pular por enquanto" Style="{StaticResource ActionButtonStyle}" HorizontalContentAlignment="Center" Padding="14,8" Margin="0,0,8,0" Click="BtnCancel_Click"/>
+                <Button Content="Salvar SicaDS no WildFly" Style="{StaticResource HeroPlayButtonStyle}" FontSize="12.5" Padding="16,8" Click="BtnSave_Click"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

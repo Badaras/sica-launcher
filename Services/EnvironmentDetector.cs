@@ -193,6 +193,8 @@ public static class EnvironmentDetector
     {
         var roots = new[]
         {
+            @"C:\sica-tools\jdk8",
+            @"C:\sica-tools",
             @"C:\Program Files\Java",
             @"D:\Program Files\Java",
             @"C:\Java",
@@ -223,7 +225,7 @@ public static class EnvironmentDetector
                     var name = Path.GetFileName(dir);
                     if (IsValidJdk(dir))
                     {
-                        if (Regex.IsMatch(name, @"^(jdk1\.8|jdk-8|zulu-?8|corretto-?1\.8)", RegexOptions.IgnoreCase))
+                        if (Regex.IsMatch(name, @"^(jdk1\.8|jdk-?8|zulu-?8|corretto-?1\.8)", RegexOptions.IgnoreCase))
                         {
                             var upd = ExtractJdk8Update(name);
                             var score = (is64 ? 2000 : 100) + upd;
@@ -356,6 +358,7 @@ public static class EnvironmentDetector
 
         var searchBases = new[]
         {
+            @"C:\sica-tools",
             @"D:\DESE\ambiente",
             @"D:\fabrica\ambiente",
             @"C:\DESE\ambiente",
@@ -439,6 +442,7 @@ public static class EnvironmentDetector
         // Procura em locais comuns no C: e D:
         var searchBases = new[]
         {
+            @"C:\sica-tools",
             @"D:\fabrica\projetos\sica",
             @"C:\dese\servers",
             @"D:\dese\servers",
