@@ -226,6 +226,7 @@ public static class OfficialDownloader
     <dependencies>
         <module name="javax.api"/>
         <module name="javax.transaction.api"/>
+        <module name="javax.xml.bind.api"/>
     </dependencies>
 </module>
 """;
@@ -330,8 +331,94 @@ public static class OfficialDownloader
             }
         }
 
+        // 3. Handlers e loggers por categoria do SICA (respeitando a ordem do XSD logging:8.0)
+        var logSub = doc.Descendants().FirstOrDefault(e =>
+            e.Name.LocalName == "subsystem" &&
+            e.Name.NamespaceName.Contains("domain:logging", StringComparison.OrdinalIgnoreCase));
+
+        if (logSub != null)
+        {
+            var lns = logSub.Name.Namespace;
+            var sicaLogs = new (string Name, string File, string Suffix)[]
+            {
+                ("ACESSO",       "acesso.log",       ".yyyy-MM-dd HH"),
+                ("REST",         "rest.log",         ".yyyy-MM-dd"),
+                ("BALANCA",      "balanca.log",      ".yyyy-MM-dd"),
+                ("CERTISIGNER",  "certisigner.log",  ".yyyy-MM-dd"),
+                ("MOVIMENTACAO", "movimentacao.log", ".yyyy-MM-dd"),
+                ("VIAGEM",       "viagem.log",       ".yyyy-MM-dd"),
+                ("WEBSERVICE",   "webservice.log",   ".yyyy-MM-dd HH")
+            };
+
+            var lastFileHandler = logSub.Elements().LastOrDefault(e => e.Name.LocalName == "periodic-rotating-file-handler");
+            var firstLogger = logSub.Elements().FirstOrDefault(e => e.Name.LocalName == "logger");
+            var rootLogger = logSub.Elements().FirstOrDefault(e => e.Name.LocalName == "root-logger");
+
+            foreach (var item in sicaLogs)
+            {
+                bool hasHandler = logSub.Elements().Any(e =>
+                    e.Name.LocalName == "periodic-rotating-file-handler" &&
+                    string.Equals(e.Attribute("name")?.Value, item.Name, StringComparison.OrdinalIgnoreCase));
+
+                if (!hasHandler)
+                {
+                    var handlerEl = new XElement(lns + "periodic-rotating-file-handler",
+                        new XAttribute("name", item.Name),
+                        new XText("\n                "),
+                        new XElement(lns + "level", new XAttribute("name", "DEBUG")),
+                        new XText("\n                "),
+                        new XElement(lns + "formatter",
+                            new XText("\n                    "),
+                            new XElement(lns + "pattern-formatter", new XAttribute("pattern", "%d{HH:mm:ss,SSS} %-5p [%c] (%t) %s%E%n")),
+                            new XText("\n                ")),
+                        new XText("\n                "),
+                        new XElement(lns + "file",
+                            new XAttribute("relative-to", "jboss.server.log.dir"),
+                            new XAttribute("path", item.File)),
+                        new XText("\n                "),
+                        new XElement(lns + "suffix", new XAttribute("value", item.Suffix)),
+                        new XText("\n                "),
+                        new XElement(lns + "append", new XAttribute("value", "true")),
+                        new XText("\n            "));
+
+                    if (lastFileHandler != null)
+                    {
+                        lastFileHandler.AddAfterSelf(new XText("\n            "), handlerEl);
+                        lastFileHandler = handlerEl;
+                    }
+                    else
+                    {
+                        logSub.AddFirst(handlerEl);
+                    }
+                }
+
+                bool hasLogger = logSub.Elements().Any(e =>
+                    e.Name.LocalName == "logger" &&
+                    string.Equals(e.Attribute("category")?.Value, item.Name, StringComparison.OrdinalIgnoreCase));
+
+                if (!hasLogger)
+                {
+                    var loggerEl = new XElement(lns + "logger",
+                        new XAttribute("category", item.Name),
+                        new XText("\n                "),
+                        new XElement(lns + "handlers",
+                            new XText("\n                    "),
+                            new XElement(lns + "handler", new XAttribute("name", item.Name)),
+                            new XText("\n                ")),
+                        new XText("\n            "));
+
+                    if (firstLogger != null)
+                        firstLogger.AddBeforeSelf(loggerEl, new XText("\n            "));
+                    else if (rootLogger != null)
+                        rootLogger.AddBeforeSelf(loggerEl, new XText("\n            "));
+                    else
+                        logSub.Add(loggerEl);
+                }
+            }
+        }
+
         doc.Save(xmlPath);
-        log("OK", "standalone.xml pré-configurado com AMBIENTE=DESE, IGNORAR_TAREFAS_PERIODICAS=true e driver sqlserver.");
+        log("OK", "standalone.xml pré-configurado com AMBIENTE=DESE, IGNORAR_TAREFAS_PERIODICAS=true, driver sqlserver e 7 logs por categoria do SICA.");
     }
 
     public static void ConfigureSicaDS(
