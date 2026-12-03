@@ -299,6 +299,36 @@ public static class VsCodeConfigGenerator
       "problemMatcher": []
     },
     {
+      "label": "SICA: iniciar desenvolvimento",
+      "dependsOn": ["WildFly: iniciar (se necessário)", "SICA: auto-sync (web + java)"],
+      "problemMatcher": []
+    },
+    {
+      "label": "WildFly: iniciar (se necessário)",
+      "type": "shell",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile", "-ExecutionPolicy", "Bypass",
+        "-File", "${workspaceFolder}\\.vscode\\scripts\\sica-deploy.ps1",
+        "-Modo", "Iniciar",
+        "-SicaWebDir", "{{Esc(r.SicaWebDir)}}",
+        "-Deployments", "{{Esc(deployDir)}}",
+        "-HttpPort", "{{r.HttpPort}}",
+        "-ManagementPort", "{{r.ManagementPort}}"
+      ],
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "wildfly",
+        "pattern": { "regexp": "^__nunca__$" },
+        "background": {
+          "activeBegins": true,
+          "beginsPattern": ".",
+          "endsPattern": "Listening for transport dt_socket|SICA-INICIO-OK"
+        }
+      },
+      "presentation": { "panel": "dedicated", "reveal": "always" }
+    },
+    {
       "label": "SICA: auto-sync (web + java)",
       "type": "shell",
       "command": "powershell.exe",
@@ -391,6 +421,15 @@ public static class VsCodeConfigGenerator
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "SICA: desenvolver",
+      "type": "java",
+      "request": "attach",
+      "hostName": "localhost",
+      "port": 8787,
+      "timeout": 120000,
+      "preLaunchTask": "SICA: iniciar desenvolvimento"
+    },
+    {
       "name": "WildFly: iniciar + debug (8787)",
       "type": "java",
       "request": "attach",
@@ -446,7 +485,7 @@ public static class VsCodeConfigGenerator
         var defDep = Path.Combine(r.WildFlyPath, "standalone", "deployments").Replace("'", "''");
         return $$"""
 param(
-    [ValidateSet('Completo', 'Sync', 'Redeploy', 'Watch')]
+    [ValidateSet('Completo', 'Sync', 'Redeploy', 'Iniciar', 'Watch')]
     [string]$Modo = 'Completo',
     [string]$Deployments = '{{defDep}}',
     [int]$TimeoutSegundos = 300,
@@ -658,6 +697,23 @@ switch ($Modo) {
     }
     'Sync'     { Sincronizar; Escrever 'Sincronizado. XHTML/JS/CSS valem no próximo request (F5 no navegador).' 'Green' }
     'Redeploy' { Exigir-Exploded; Sobrepor-ClassesVSCode; Sincronizar; Redeploy-Marcador }
+    'Iniciar' {
+        if (Test-ServidorAtivo) {
+            Escrever "SICA-INICIO-OK: WildFly já em execução (porta $ManagementPort); anexando debugger." 'Green'
+            return
+        }
+        $wfHome = Split-Path (Split-Path $Deployments -Parent) -Parent
+        if (-not (Test-Path $War -PathType Container)) {
+            & $PSCommandPath -Modo Completo -SicaWebDir $SicaWeb -Deployments $Deployments -HttpPort $HttpPort -ManagementPort $ManagementPort
+        } else {
+            Sincronizar
+            foreach ($m in '.failed', '.undeployed', '.skipdeploy') { Remove-Item "$App$m" -Force -ErrorAction SilentlyContinue }
+            if (-not (Test-Path "$App.deployed")) { Set-Content -Path "$App.dodeploy" -Value $NomeApp -Encoding ASCII }
+        }
+        Escrever "Iniciando WildFly em debug (porta 8787)..." 'Cyan'
+        & (Join-Path $wfHome 'bin\standalone.bat') --debug 8787
+        exit $LASTEXITCODE
+    }
     'Watch' {
         Escrever "Observando $WebappSrc (Ctrl+C para parar)..." 'Cyan'
         if (-not (Test-Path $War -PathType Container)) {

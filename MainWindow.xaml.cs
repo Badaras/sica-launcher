@@ -73,9 +73,24 @@ public partial class MainWindow : Window
             if (EnvironmentDetector.TryResolveSicaProject(exeDir, out var localWs, out _))
                 _config.WorkspaceRoot = localWs;
 
-            Log("INFO", $"SICA Launcher v2.2 iniciado em: {exeDir}");
+            Log("INFO", $"SICA Launcher v2.3 iniciado em: {exeDir}");
             await RescanAsync();
             _liveTimer.Start();
+
+            // Se o colega já usa o Painel VS Code numa versão anterior, atualiza automaticamente na abertura!
+            if (!string.IsNullOrWhiteSpace(_report.VsCodeCmdPath) && VsCodeBridgeInstaller.HasOlderVersionInstalled())
+            {
+                Log("INFO", $"Versão antiga do Painel VS Code detectada — atualizando automaticamente para v{VsCodeBridgeInstaller.ExtensionVersion}...");
+                bool upgraded = false;
+                await RunManagedTaskAsync($"Atualizando Painel VS Code para v{VsCodeBridgeInstaller.ExtensionVersion}...", async ct =>
+                {
+                    upgraded = await VsCodeBridgeInstaller.EnsureInstalledAsync(_report.VsCodeCmdPath, _runner, Log, ct, forceReinstall: true);
+                });
+                if (upgraded)
+                {
+                    Log("OK", $"Painel VS Code atualizado para v{VsCodeBridgeInstaller.ExtensionVersion}! Se o VS Code já estiver aberto, aperte Ctrl+Shift+P → Developer: Reload Window.");
+                }
+            }
 
             if (!_promptedMissingOnStartup)
             {
@@ -196,8 +211,9 @@ public partial class MainWindow : Window
             BtnInstallPanel.Visibility = !string.IsNullOrWhiteSpace(_report.VsCodeCmdPath) ? Visibility.Visible : Visibility.Collapsed;
 
             bool panelInstalled = VsCodeBridgeInstaller.IsInstalled();
-            TxtInstallPanel.Text = panelInstalled ? "Painel v2.2 OK" : "Instalar Painel";
-            TxtBadgeVsCodePanel.Text = panelInstalled ? "v2.2 OK" : "v2.2";
+            bool panelOutdated = VsCodeBridgeInstaller.HasOlderVersionInstalled();
+            TxtInstallPanel.Text = panelInstalled ? "Painel v2.3 OK" : (panelOutdated ? "Atualizar v2.3" : "Instalar Painel");
+            TxtBadgeVsCodePanel.Text = panelInstalled ? "v2.3 OK" : (panelOutdated ? "Atualizar → v2.3" : "v2.3");
 
             ApplyCard(AccentSetup, BadgeSetup, SummarySetup, DetailSetup, _report.WorkspaceSetupCheck);
 

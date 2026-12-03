@@ -100,9 +100,22 @@ function resolveEnv() {
   let taskLabels = [];
 
   if (wsRoot) {
-    // Detecta pasta do código Maven (sica-web ou raiz direta)
-    if (fs.existsSync(path.join(wsRoot, 'sica-web', 'pom.xml'))) sicaWebDir = path.join(wsRoot, 'sica-web');
-    else if (fs.existsSync(path.join(wsRoot, 'pom.xml'))) sicaWebDir = wsRoot;
+    // Detecta pasta raiz dos módulos Maven (contém SICA-web\src\main\webapp ou SICA-ear\pom.xml).
+    // IMPORTANTE: no Windows o filesystem é case-insensitive, então checar 'sica-web\pom.xml' antes
+    // casava por engano com o submódulo 'SICA-web\pom.xml'!
+    if (
+      fs.existsSync(path.join(wsRoot, 'SICA-web', 'src', 'main', 'webapp')) ||
+      fs.existsSync(path.join(wsRoot, 'SICA-ear', 'pom.xml'))
+    ) {
+      sicaWebDir = wsRoot;
+    } else if (
+      fs.existsSync(path.join(wsRoot, 'sica-web', 'SICA-web', 'src', 'main', 'webapp')) ||
+      fs.existsSync(path.join(wsRoot, 'sica-web', 'SICA-ear', 'pom.xml'))
+    ) {
+      sicaWebDir = path.join(wsRoot, 'sica-web');
+    } else if (fs.existsSync(path.join(wsRoot, 'pom.xml'))) {
+      sicaWebDir = wsRoot;
+    }
 
     // Lê settings.json para maven.executable.path se existir
     const settingsPath = path.join(wsRoot, '.vscode', 'settings.json');
@@ -610,8 +623,26 @@ function formatNowTime() {
 
 function isPathInside(filePath, dirPath) {
   if (!filePath || !dirPath) return false;
-  const rel = path.relative(dirPath, filePath);
+  const resolvedFile = path.resolve(filePath);
+  const resolvedDir = path.resolve(dirPath);
+  const a = process.platform === 'win32' ? resolvedFile.toLowerCase() : resolvedFile;
+  const b = process.platform === 'win32' ? resolvedDir.toLowerCase() : resolvedDir;
+  const rel = path.relative(b, a);
   return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+function getRelativePreservingCase(dirPath, filePath) {
+  const resolvedFile = path.resolve(filePath);
+  const resolvedDir = path.resolve(dirPath);
+  const dirPrefix = resolvedDir.endsWith(path.sep) ? resolvedDir : resolvedDir + path.sep;
+  if (
+    process.platform === 'win32'
+      ? resolvedFile.toLowerCase().startsWith(dirPrefix.toLowerCase())
+      : resolvedFile.startsWith(dirPrefix)
+  ) {
+    return resolvedFile.slice(dirPrefix.length);
+  }
+  return path.relative(resolvedDir, resolvedFile);
 }
 
 function copyFileWithRetry(src, dest, attempts = 6) {
@@ -652,7 +683,7 @@ function syncSingleSourceFile(filePath, envInfo) {
 
   // 1) SICA-web/src/main/webapp -> SicaWeb.war/ (xhtml, js, css, html, imagens...)
   if (isPathInside(filePath, t.webappSrc)) {
-    const rel = path.relative(t.webappSrc, filePath);
+    const rel = getRelativePreservingCase(t.webappSrc, filePath);
     if (path.basename(rel).toLowerCase() === 'web.xml') return null; // preserva FACELETS_REFRESH_PERIOD no deploy
     copyFileWithRetry(filePath, path.join(t.war, rel));
     return rel;
@@ -660,14 +691,14 @@ function syncSingleSourceFile(filePath, envInfo) {
 
   // 2) SICA-web/src/main/resources -> SicaWeb.war/WEB-INF/classes/
   if (isPathInside(filePath, t.webResSrc)) {
-    const rel = path.relative(t.webResSrc, filePath);
+    const rel = getRelativePreservingCase(t.webResSrc, filePath);
     copyFileWithRetry(filePath, path.join(t.war, 'WEB-INF', 'classes', rel));
     return rel;
   }
 
   // 3) SICA-ejb/src/main/resources -> SicaServer.jar/
   if (isPathInside(filePath, t.ejbResSrc) && fs.existsSync(t.ejb)) {
-    const rel = path.relative(t.ejbResSrc, filePath);
+    const rel = getRelativePreservingCase(t.ejbResSrc, filePath);
     copyFileWithRetry(filePath, path.join(t.ejb, rel));
     return rel;
   }
@@ -680,12 +711,12 @@ function syncSingleClassFile(filePath, envInfo) {
   if (!t || !fs.existsSync(filePath)) return false;
 
   if (isPathInside(filePath, t.webClassesSrc)) {
-    const rel = path.relative(t.webClassesSrc, filePath);
+    const rel = getRelativePreservingCase(t.webClassesSrc, filePath);
     copyFileWithRetry(filePath, path.join(t.war, 'WEB-INF', 'classes', rel));
     return true;
   }
   if (isPathInside(filePath, t.ejbClassesSrc) && fs.existsSync(t.ejb)) {
-    const rel = path.relative(t.ejbClassesSrc, filePath);
+    const rel = getRelativePreservingCase(t.ejbClassesSrc, filePath);
     copyFileWithRetry(filePath, path.join(t.ejb, rel));
     return true;
   }
@@ -738,7 +769,9 @@ class SicaPanelProvider {
 
     const state = {
       type: 'state',
+      version: '2.3',
       wsRoot: env.wsRoot,
+      sicaWebDir: env.sicaWebDir,
       wildFlyPath: env.wildFlyPath,
       httpPort: env.httpPort,
       managementPort: env.managementPort,
@@ -751,6 +784,7 @@ class SicaPanelProvider {
       debugListening,
       debugAttached,
       autoSyncEnabled: this.autoSyncEnabled,
+      syncReady: !!getExplodedTargets(env),
       lastSyncInfo: this.lastSyncInfo,
       profiles
     };
@@ -881,10 +915,12 @@ class SicaPanelProvider {
       }
 
       case 'startWildFlyDebug': {
-        const running = (await checkPortListening(env.managementPort)) || (await checkPortListening(env.httpPort));
+        const snap = await getTcpPortsSnapshot();
+        const running = snap.listening.has(env.managementPort) || snap.listening.has(env.httpPort);
         if (running) {
-          const dbgOpen = await checkPortListening(env.debugPort);
-          if (dbgOpen) {
+          if (snap.establishedLocal.has(env.debugPort)) {
+            this.postToast('ok', `WildFly rodando e debugger já conectado na porta ${env.debugPort}!`);
+          } else if (snap.listening.has(env.debugPort)) {
             await this.attachDebugger(env, true);
           } else {
             this.postToast('warn', 'WildFly já está rodando SEM debug 8787. Clique em Reiniciar para subir com debug!');
@@ -892,7 +928,15 @@ class SicaPanelProvider {
           return;
         }
         if (env.folder) {
-          const ok = await vscode.debug.startDebugging(env.folder, 'WildFly: iniciar + debug (8787)');
+          // Usa "SICA: desenvolver" se existir no launch.json (sobe WildFly + auto-sync + debug), senão usa "WildFly: iniciar + debug (8787)"
+          let cfgName = 'WildFly: iniciar + debug (8787)';
+          try {
+            const launchPath = path.join(env.wsRoot, '.vscode', 'launch.json');
+            if (fs.existsSync(launchPath) && fs.readFileSync(launchPath, 'utf8').includes('"SICA: desenvolver"')) {
+              cfgName = 'SICA: desenvolver';
+            }
+          } catch {}
+          const ok = await vscode.debug.startDebugging(env.folder, cfgName);
           if (!ok) {
             startWildFlyInTerminal(env);
             this.postToast('info', 'WildFly iniciado no terminal com --debug 8787.');

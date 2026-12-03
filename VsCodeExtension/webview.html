@@ -319,6 +319,7 @@
       <span class="card-title">
         <svg class="ic ic-sm" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
         WildFly 18 &amp; Debug
+        <span id="txtPanelVer" style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:5px;background:rgba(99,102,241,0.22);border:1px solid rgba(129,140,248,0.45);color:#c7d2fe;text-transform:none;letter-spacing:0;">v2.3</span>
       </span>
       <button class="mini" onclick="send('refresh')" title="Atualizar status">
         <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
@@ -763,10 +764,17 @@
 
       const syncOn = msg.autoSyncEnabled !== false;
       const syncEl = document.getElementById('syncLine');
-      syncEl.className = 'deploy-line ' + (syncOn ? 'ok' : 'warn');
-      syncEl.textContent = syncOn
-        ? ('Auto-Sync ao salvar: ATIVO' + (msg.lastSyncInfo ? ' • ' + msg.lastSyncInfo : ''))
-        : 'Auto-Sync ao salvar: PAUSADO';
+      if (msg.version) document.getElementById('txtPanelVer').textContent = 'v' + msg.version;
+      if (!syncOn) {
+        syncEl.className = 'deploy-line warn';
+        syncEl.textContent = 'Auto-Sync ao salvar: PAUSADO';
+      } else if (msg.syncReady === false) {
+        syncEl.className = 'deploy-line warn';
+        syncEl.textContent = 'Auto-Sync aguardando Deploy Exploded (SicaWeb.war)';
+      } else {
+        syncEl.className = 'deploy-line ok';
+        syncEl.textContent = 'Auto-Sync ao salvar: ATIVO' + (msg.lastSyncInfo ? ' • ' + msg.lastSyncInfo : '');
+      }
 
       const btnSync = document.getElementById('btnAutoSync');
       const txtSync = document.getElementById('txtAutoSync');

@@ -10,15 +10,17 @@ namespace SicaLauncher.Services;
 public static class VsCodeBridgeInstaller
 {
     public const string ExtensionId = "sica-launcher.bridge";
-    public const string ExtensionVersion = "2.2.0";
+    public const string ExtensionVersion = "2.3.0";
     public const string CommandFileName = ".sica-launcher-cmd.json";
     public const string AckFileName = ".sica-launcher-ack.json";
 
+    private static string GetExtensionsRoot() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        ".vscode", "extensions");
+
     public static bool IsInstalled()
     {
-        var extDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            ".vscode", "extensions");
+        var extDir = GetExtensionsRoot();
         if (!Directory.Exists(extDir)) return false;
 
         try
@@ -26,6 +28,39 @@ public static class VsCodeBridgeInstaller
             return Directory.GetDirectories(extDir, $"{ExtensionId}-{ExtensionVersion}*").Length > 0;
         }
         catch { return false; }
+    }
+
+    public static bool HasOlderVersionInstalled()
+    {
+        var extDir = GetExtensionsRoot();
+        if (!Directory.Exists(extDir)) return false;
+
+        try
+        {
+            var all = Directory.GetDirectories(extDir, $"{ExtensionId}-*");
+            if (all.Length == 0) return false;
+            return !IsInstalled();
+        }
+        catch { return false; }
+    }
+
+    private static void CleanupOlderVersions()
+    {
+        var extDir = GetExtensionsRoot();
+        if (!Directory.Exists(extDir)) return;
+        try
+        {
+            var currentPrefix = $"{ExtensionId}-{ExtensionVersion}";
+            foreach (var dir in Directory.GetDirectories(extDir, $"{ExtensionId}-*"))
+            {
+                var name = Path.GetFileName(dir);
+                if (!name.StartsWith(currentPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    try { Directory.Delete(dir, true); } catch { }
+                }
+            }
+        }
+        catch { }
     }
 
     public static async Task<bool> EnsureInstalledAsync(
@@ -56,7 +91,8 @@ public static class VsCodeBridgeInstaller
 
             if (rc == 0)
             {
-                log("OK", $"Painel SICA v{ExtensionVersion} instalado no VS Code! Clique no ícone SICA na barra lateral esquerda do VS Code.");
+                CleanupOlderVersions();
+                log("OK", $"Painel SICA v{ExtensionVersion} instalado no VS Code! Clique no ícone SICA Dev na barra lateral esquerda do VS Code.");
                 return true;
             }
             log("WARN", $"Instalação do Painel SICA no VS Code retornou código {rc}.");

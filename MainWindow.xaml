@@ -34,7 +34,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="SICA Launcher" FontSize="15.5" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
                             <Border Background="#1E1B4B" BorderBrush="#4F46E5" BorderThickness="1" CornerRadius="5" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="v2.2" FontSize="9.5" FontWeight="SemiBold" Foreground="#A5B4FC"/>
+                                <TextBlock Text="v2.3" FontSize="9.5" FontWeight="SemiBold" Foreground="#A5B4FC"/>
                             </Border>
                         </StackPanel>
                         <TextBlock x:Name="TxtSubtitle" Text="VS Code • WildFly 18 • Java 8" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,1,0,0"/>
@@ -414,7 +414,7 @@
                                     <Path Data="{StaticResource IconPuzzle}" Stroke="#FFFFFF" StrokeThickness="1.8" Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="Importar Painel pro VS Code" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     <Border x:Name="BadgeVsCodePanel" Background="#312E81" BorderBrush="#66A5B4FC" BorderThickness="1" CornerRadius="8" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="TxtBadgeVsCodePanel" Text="v2.1" FontSize="9.5" FontWeight="Bold" Foreground="#E0E7FF"/>
+                                        <TextBlock x:Name="TxtBadgeVsCodePanel" Text="v2.3" FontSize="9.5" FontWeight="Bold" Foreground="#E0E7FF"/>
                                     </Border>
                                 </StackPanel>
                             </Button>
