@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private EnvironmentReport _report = new();
     private readonly ProcessRunner _runner = new();
     private readonly DispatcherTimer _liveTimer;
+    private List<DbProfile> _savedProfiles = new();
 
     private CancellationTokenSource? _activeCts;
     private CancellationTokenSource? _tailCts;
@@ -29,16 +30,34 @@ public partial class MainWindow : Window
     private bool _promptedMissingOnStartup;
 
     private static readonly Brush BrushOk = new SolidColorBrush(Color.FromRgb(16, 185, 129));
+    private static readonly Brush BrushOkText = new SolidColorBrush(Color.FromRgb(52, 211, 153));
+    private static readonly Brush BrushOkBg = new SolidColorBrush(Color.FromRgb(11, 38, 29));
+    private static readonly Brush BrushOkBorder = new SolidColorBrush(Color.FromArgb(90, 16, 185, 129));
+
     private static readonly Brush BrushWarn = new SolidColorBrush(Color.FromRgb(245, 158, 11));
+    private static readonly Brush BrushWarnText = new SolidColorBrush(Color.FromRgb(251, 191, 36));
+    private static readonly Brush BrushWarnBg = new SolidColorBrush(Color.FromRgb(43, 30, 10));
+    private static readonly Brush BrushWarnBorder = new SolidColorBrush(Color.FromArgb(95, 245, 158, 11));
+
     private static readonly Brush BrushErr = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+    private static readonly Brush BrushErrText = new SolidColorBrush(Color.FromRgb(248, 113, 113));
+    private static readonly Brush BrushErrBg = new SolidColorBrush(Color.FromRgb(45, 16, 21));
+    private static readonly Brush BrushErrBorder = new SolidColorBrush(Color.FromArgb(100, 239, 68, 68));
+
     private static readonly Brush BrushInfo = new SolidColorBrush(Color.FromRgb(56, 189, 248));
+    private static readonly Brush BrushInfoBg = new SolidColorBrush(Color.FromRgb(13, 34, 52));
+    private static readonly Brush BrushInfoBorder = new SolidColorBrush(Color.FromArgb(90, 56, 189, 248));
+
     private static readonly Brush BrushMuted = new SolidColorBrush(Color.FromRgb(100, 116, 139));
     private static readonly Brush BrushRaw = new SolidColorBrush(Color.FromRgb(203, 213, 225));
     private static readonly Brush BrushSync = new SolidColorBrush(Color.FromRgb(34, 211, 238));
+    private static readonly Brush BrushPillNeutralBorder = new SolidColorBrush(Color.FromRgb(38, 52, 73));
+    private static readonly Brush BrushButtonNeutralBorder = new SolidColorBrush(Color.FromRgb(36, 50, 71));
 
     public MainWindow()
     {
         InitializeComponent();
+        WindowThemeHelper.ApplyDarkTitleBar(this);
 
         _liveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _liveTimer.Tick += (_, _) => UpdateLiveStatusOnly();
@@ -54,11 +73,10 @@ public partial class MainWindow : Window
             if (EnvironmentDetector.TryResolveSicaProject(exeDir, out var localWs, out _))
                 _config.WorkspaceRoot = localWs;
 
-            Log("INFO", $"SICA Launcher iniciado em: {exeDir}");
+            Log("INFO", $"SICA Launcher v2.2 iniciado em: {exeDir}");
             await RescanAsync();
             _liveTimer.Start();
 
-            // Se faltar alguma ferramenta oficial, pergunta automaticamente se deseja baixar dos sites oficiais
             if (!_promptedMissingOnStartup)
             {
                 _promptedMissingOnStartup = true;
@@ -85,9 +103,9 @@ public partial class MainWindow : Window
         {
             var color = level switch
             {
-                "OK" => BrushOk,
-                "WARN" => BrushWarn,
-                "ERR" => BrushErr,
+                "OK" => BrushOkText,
+                "WARN" => BrushWarnText,
+                "ERR" => BrushErrText,
                 "INFO" => BrushInfo,
                 "SYNC" => BrushSync,
                 _ => BrushRaw
@@ -151,35 +169,39 @@ public partial class MainWindow : Window
             TxtExeDir.Text = $"Launcher: {_report.ExeDirectory}";
 
             TxtProjectPath.Text = _report.WorkspaceRoot;
-            ApplyCard(CardProject, IconProject, SummaryProject, DetailProject, _report.ProjectCheck);
+            ApplyCard(AccentProject, BadgeProject, SummaryProject, DetailProject, _report.ProjectCheck);
 
             TxtJdk8Path.Text = _report.Jdk8Path;
-            ApplyCard(CardJdk8, IconJdk8, SummaryJdk8, DetailJdk8, _report.Jdk8Check);
+            ApplyCard(AccentJdk8, BadgeJdk8, SummaryJdk8, DetailJdk8, _report.Jdk8Check);
             BtnDownloadJdk8.Visibility = _report.Jdk8Check.Level == CheckLevel.Error ? Visibility.Visible : Visibility.Collapsed;
 
             TxtMavenPath.Text = _report.MavenPath;
-            ApplyCard(CardMaven, IconMaven, SummaryMaven, DetailMaven, _report.MavenCheck);
+            ApplyCard(AccentMaven, BadgeMaven, SummaryMaven, DetailMaven, _report.MavenCheck);
             BtnDownloadMaven.Visibility = _report.MavenCheck.Level == CheckLevel.Error ? Visibility.Visible : Visibility.Collapsed;
 
             TxtWildFlyPath.Text = _report.WildFlyPath;
-            ApplyCard(CardWildFly, IconWildFly, SummaryWildFly, DetailWildFly, _report.WildFlyCheck);
+            ApplyCard(AccentWildFly, BadgeWildFly, SummaryWildFly, DetailWildFly, _report.WildFlyCheck);
             BtnDownloadWildFly.Visibility = _report.WildFlyCheck.Level == CheckLevel.Error ? Visibility.Visible : Visibility.Collapsed;
             BtnConfigSicaDS.Visibility = !string.IsNullOrWhiteSpace(_report.WildFlyPath) ? Visibility.Visible : Visibility.Collapsed;
-            BtnConfigSicaDS.BorderBrush = _report.HasSicaDS ? new SolidColorBrush(Color.FromRgb(129, 140, 248)) : BrushWarn;
-            BtnConfigSicaDS.Content = _report.HasSicaDS ? "🗄 Trocar / Editar Banco" : "⚙ Configurar SicaDS";
+            BtnConfigSicaDS.BorderBrush = _report.HasSicaDS ? new SolidColorBrush(Color.FromRgb(99, 102, 241)) : BrushWarn;
+            TxtConfigSicaDS.Text = _report.HasSicaDS ? "Editar Banco" : "Configurar SicaDS";
 
-            BtnDbPill.Content = string.IsNullOrWhiteSpace(_report.CurrentDbName)
-                ? (_report.HasSicaDS ? "🗄 SicaDS OK ▾" : "🗄 Banco: Pendente ▾")
-                : $"🗄 {_report.CurrentDbName} ▾";
+            TxtDbPill.Text = string.IsNullOrWhiteSpace(_report.CurrentDbName)
+                ? (_report.HasSicaDS ? "SicaDS OK" : "Banco: Pendente")
+                : _report.CurrentDbName;
             BtnDbPill.Visibility = !string.IsNullOrWhiteSpace(_report.WildFlyPath) ? Visibility.Visible : Visibility.Collapsed;
 
-            ApplyCard(CardVsCode, IconVsCode, SummaryVsCode, DetailVsCode, _report.VsCodeCheck);
+            ApplyCard(AccentVsCode, BadgeVsCode, SummaryVsCode, DetailVsCode, _report.VsCodeCheck);
             BtnDownloadVsCode.Visibility = string.IsNullOrWhiteSpace(_report.VsCodeCmdPath) ? Visibility.Visible : Visibility.Collapsed;
             BtnInstallPanel.Visibility = !string.IsNullOrWhiteSpace(_report.VsCodeCmdPath) ? Visibility.Visible : Visibility.Collapsed;
-            BtnInstallPanel.Content = VsCodeBridgeInstaller.IsInstalled() ? "🧩 Painel VS Code ✔" : "🧩 Instalar Painel VS Code";
 
-            ApplyCard(CardSetup, IconSetup, null, DetailSetup, _report.WorkspaceSetupCheck);
+            bool panelInstalled = VsCodeBridgeInstaller.IsInstalled();
+            TxtInstallPanel.Text = panelInstalled ? "Painel v2.1 OK" : "Instalar Painel";
+            TxtBadgeVsCodePanel.Text = panelInstalled ? "v2.1 OK" : "v2.1";
 
+            ApplyCard(AccentSetup, BadgeSetup, SummarySetup, DetailSetup, _report.WorkspaceSetupCheck);
+
+            RefreshQuickDbCard();
             UpdateLivePills();
         }
         finally
@@ -188,31 +210,65 @@ public partial class MainWindow : Window
         }
     }
 
-    private static void ApplyCard(Border card, TextBlock icon, TextBlock? summary, TextBlock detail, CheckItem item)
+    private void RefreshQuickDbCard()
     {
-        var brush = item.Level switch
+        bool hasWf = !string.IsNullOrWhiteSpace(_report.WildFlyPath);
+        CardQuickDb.Visibility = hasWf ? Visibility.Visible : Visibility.Collapsed;
+        if (!hasWf) return;
+
+        TxtQuickDbActive.Text = string.IsNullOrWhiteSpace(_report.CurrentDbName)
+            ? (_report.HasSicaDS ? "Ativo: SicaDS configurado" : "Ativo: SicaDS não configurado")
+            : $"Ativo: {_report.CurrentDbName}";
+
+        _savedProfiles = DbProfileStore.LoadAll();
+        CmbDbProfiles.Items.Clear();
+
+        if (_savedProfiles.Count == 0)
         {
-            CheckLevel.Ok => BrushOk,
-            CheckLevel.Warning => BrushWarn,
-            CheckLevel.Error => BrushErr,
-            _ => BrushInfo
-        };
-        var symbol = item.Level switch
+            CmbDbProfiles.Items.Add("Nenhum perfil salvo — clique em Configurar");
+            CmbDbProfiles.SelectedIndex = 0;
+            CmbDbProfiles.IsEnabled = false;
+            return;
+        }
+
+        CmbDbProfiles.IsEnabled = true;
+        int activeIdx = 0;
+        for (int i = 0; i < _savedProfiles.Count; i++)
         {
-            CheckLevel.Ok => "✔",
-            CheckLevel.Warning => "⚠",
-            CheckLevel.Error => "✖",
-            _ => "●"
+            var p = _savedProfiles[i];
+            bool isCurrent =
+                !string.IsNullOrWhiteSpace(_report.CurrentDbUrl) &&
+                string.Equals(p.Settings.ConnectionUrl, _report.CurrentDbUrl, StringComparison.OrdinalIgnoreCase);
+
+            var label = string.IsNullOrWhiteSpace(p.Settings.DatabaseName) ||
+                        string.Equals(p.Name, p.Settings.DatabaseName, StringComparison.OrdinalIgnoreCase)
+                ? p.Name
+                : $"{p.Name} ({p.Settings.DatabaseName})";
+
+            CmbDbProfiles.Items.Add(isCurrent ? $"● {label}" : label);
+            if (isCurrent) activeIdx = i;
+        }
+
+        CmbDbProfiles.SelectedIndex = activeIdx;
+    }
+
+    private static void ApplyCard(Border accent, Border badge, TextBlock summary, TextBlock detail, CheckItem item)
+    {
+        var (accentBrush, textBrush, bgBrush, borderBrush) = item.Level switch
+        {
+            CheckLevel.Ok => (BrushOk, BrushOkText, BrushOkBg, BrushOkBorder),
+            CheckLevel.Warning => (BrushWarn, BrushWarnText, BrushWarnBg, BrushWarnBorder),
+            CheckLevel.Error => (BrushErr, BrushErrText, BrushErrBg, BrushErrBorder),
+            _ => (BrushInfo, BrushInfo, BrushInfoBg, BrushInfoBorder)
         };
 
-        card.BorderBrush = new SolidColorBrush(((SolidColorBrush)brush).Color);
-        icon.Text = symbol;
-        icon.Foreground = brush;
-        if (summary != null)
-        {
-            summary.Text = item.Summary;
-            summary.Foreground = brush;
-        }
+        accent.Background = accentBrush;
+        badge.Background = bgBrush;
+        badge.BorderBrush = borderBrush;
+        summary.Text = string.IsNullOrWhiteSpace(item.Summary)
+            ? (item.Level == CheckLevel.Ok ? "Pronto" : item.Level == CheckLevel.Warning ? "Atenção" : "Pendente")
+            : item.Summary;
+        summary.Foreground = textBrush;
         detail.Text = item.Detail;
     }
 
@@ -232,29 +288,33 @@ public partial class MainWindow : Window
         {
             DotWildFly.Fill = BrushOk;
             TxtWildFlyStatus.Text = "WildFly: Rodando";
-            TxtWildFlyStatus.Foreground = BrushOk;
-            PillWildFly.BorderBrush = BrushOk;
+            TxtWildFlyStatus.Foreground = BrushOkText;
+            PillWildFly.Background = BrushOkBg;
+            PillWildFly.BorderBrush = BrushOkBorder;
         }
         else
         {
             DotWildFly.Fill = BrushMuted;
             TxtWildFlyStatus.Text = "WildFly: Parado";
             TxtWildFlyStatus.Foreground = BrushRaw;
-            PillWildFly.BorderBrush = new SolidColorBrush(Color.FromRgb(51, 65, 85));
+            PillWildFly.Background = new SolidColorBrush(Color.FromRgb(19, 27, 42));
+            PillWildFly.BorderBrush = BrushPillNeutralBorder;
         }
 
         TxtDebugStatus.Text = $"Debug :{_report.DebugPort}";
-        TxtDebugStatus.Foreground = _report.IsDebugPortListening ? BrushWarn : BrushMuted;
-        PillDebug.BorderBrush = _report.IsDebugPortListening ? BrushWarn : new SolidColorBrush(Color.FromRgb(51, 65, 85));
+        TxtDebugStatus.Foreground = _report.IsDebugPortListening ? BrushWarnText : BrushMuted;
+        PillDebug.Background = _report.IsDebugPortListening ? BrushWarnBg : new SolidColorBrush(Color.FromRgb(19, 27, 42));
+        PillDebug.BorderBrush = _report.IsDebugPortListening ? BrushWarnBorder : BrushPillNeutralBorder;
 
-        BtnHttpPill.Content = $"HTTP :{_report.HttpPort}";
+        TxtHttpPill.Text = $"HTTP :{_report.HttpPort}";
         TxtDeployStatus.Text = $"Deploy: {_report.DeployMarkerState}";
         TxtDeployStatus.Foreground = _report.DeployMarkerState.Contains(".deployed")
-            ? BrushOk
-            : (_report.DeployMarkerState.Contains(".failed") ? BrushErr : BrushMuted);
+            ? BrushOkText
+            : (_report.DeployMarkerState.Contains(".failed") ? BrushErrText : BrushMuted);
 
-        BtnAutoSync.Content = _runner.IsAutoSyncRunning ? "🔄 Auto-Sync: ATIVO" : "🔄 Auto-Sync: OFF";
-        BtnAutoSync.BorderBrush = _runner.IsAutoSyncRunning ? BrushOk : new SolidColorBrush(Color.FromRgb(46, 64, 99));
+        TxtAutoSync.Text = _runner.IsAutoSyncRunning ? "Auto-Sync: ON" : "Auto-Sync: OFF";
+        BtnAutoSync.BorderBrush = _runner.IsAutoSyncRunning ? BrushOk : BrushButtonNeutralBorder;
+        IconAutoSyncPath.Stroke = _runner.IsAutoSyncRunning ? BrushOkText : new SolidColorBrush(Color.FromRgb(148, 163, 184));
 
         UpdateButtonsEnabled();
     }
@@ -262,7 +322,8 @@ public partial class MainWindow : Window
     private void SetBusy(bool busy, string? taskLabel = null)
     {
         _isBusy = busy;
-        TxtRunningTask.Text = busy ? $"⏳ {taskLabel}" : "";
+        TxtRunningTask.Text = busy ? (taskLabel ?? "Executando...") : "";
+        PillRunningTask.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         BtnCancelTask.IsEnabled = busy && _activeCts != null;
         UpdateButtonsEnabled();
     }
@@ -270,6 +331,8 @@ public partial class MainWindow : Window
     private void UpdateButtonsEnabled()
     {
         bool ready = _report.CoreToolsReady;
+        bool hasWf = !string.IsNullOrWhiteSpace(_report.WildFlyPath);
+
         BtnRescan.IsEnabled = !_isBusy;
         BtnDownloadMenu.IsEnabled = !_isBusy;
         BtnAutoSetup.IsEnabled = !_isBusy;
@@ -288,9 +351,11 @@ public partial class MainWindow : Window
         BtnOpenVsCode.IsEnabled = !string.IsNullOrWhiteSpace(_report.WorkspaceRoot) && !string.IsNullOrWhiteSpace(_report.VsCodeCmdPath);
         BtnInstallPanel.IsEnabled = !_isBusy && !string.IsNullOrWhiteSpace(_report.VsCodeCmdPath);
         BtnExportToVsCode.IsEnabled = !_isBusy && !string.IsNullOrWhiteSpace(_report.VsCodeCmdPath);
-        BtnOpenBrowser.IsEnabled = !string.IsNullOrWhiteSpace(_report.WildFlyPath);
-        BtnOpenLogs.IsEnabled = !string.IsNullOrWhiteSpace(_report.WildFlyPath);
-        BtnDbPill.IsEnabled = !_isBusy && !string.IsNullOrWhiteSpace(_report.WildFlyPath);
+        BtnOpenBrowser.IsEnabled = hasWf;
+        BtnOpenLogs.IsEnabled = hasWf;
+        BtnDbPill.IsEnabled = !_isBusy && hasWf;
+        BtnQuickSwitchDb.IsEnabled = !_isBusy && hasWf && _savedProfiles.Count > 0;
+        BtnQuickConfigDb.IsEnabled = !_isBusy && hasWf;
     }
 
     private async Task RunManagedTaskAsync(string title, Func<CancellationToken, Task> action)
@@ -382,7 +447,6 @@ public partial class MainWindow : Window
                 }
             });
 
-            // Se acabou de baixar um WildFly 18 oficial zerado (sem SicaDS), oferece configurar o banco agora
             if (installedFreshWildFly && !_report.HasSicaDS)
                 await OpenSicaDsDialogAsync();
         }
@@ -393,6 +457,28 @@ public partial class MainWindow : Window
         if (_suppressPathEvents) return;
         _config.RunWildFlyInVsCodeTerminal = ChkVsCodeTerminal.IsChecked == true;
         _config.Save();
+    }
+
+    private async void BtnQuickSwitchDb_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || string.IsNullOrWhiteSpace(_report.WildFlyPath)) return;
+        if (_savedProfiles.Count == 0 || CmbDbProfiles.SelectedIndex < 0 || CmbDbProfiles.SelectedIndex >= _savedProfiles.Count)
+        {
+            await OpenSicaDsDialogAsync();
+            return;
+        }
+
+        var chosen = _savedProfiles[CmbDbProfiles.SelectedIndex];
+        await RunManagedTaskAsync($"Trocando banco para {chosen.Name}...", async ct =>
+        {
+            await _runner.SwitchDatabaseAndRestartAsync(
+                _report,
+                chosen.Settings,
+                chosen.Name,
+                _config.RunWildFlyInVsCodeTerminal,
+                Log,
+                ct);
+        });
     }
 
     private async void BtnDbPill_Click(object sender, RoutedEventArgs e)
@@ -425,10 +511,10 @@ public partial class MainWindow : Window
             {
                 Style = itemStyle,
                 Header = isCurrent
-                    ? $"✔  {prof.Name}  ({prof.Settings.DatabaseName})  [ativo]"
-                    : $"🔄  {prof.Name}  ({prof.Settings.DatabaseName})",
+                    ? $"●  {prof.Name}  ({prof.Settings.DatabaseName})  [ativo]"
+                    : $"○  {prof.Name}  ({prof.Settings.DatabaseName})",
                 FontWeight = isCurrent ? FontWeights.Bold : FontWeights.Normal,
-                Foreground = isCurrent ? BrushOk : BrushRaw
+                Foreground = isCurrent ? BrushOkText : BrushRaw
             };
 
             var captured = prof;
@@ -453,7 +539,7 @@ public partial class MainWindow : Window
         var manageItem = new MenuItem
         {
             Style = itemStyle,
-            Header = "⚙  Gerenciar / Editar Perfis...",
+            Header = "Gerenciar / Editar Perfis...",
             Foreground = BrushInfo
         };
         manageItem.Click += async (_, _) => await OpenSicaDsDialogAsync();
@@ -468,7 +554,12 @@ public partial class MainWindow : Window
         EnvironmentDetector.RefreshLiveStatus(_report);
 
         var dlg = new SicaDsDialog(_report.WildFlyPath, _report.IsWildFlyRunning) { Owner = this };
-        if (dlg.ShowDialog() != true) return;
+        if (dlg.ShowDialog() != true)
+        {
+            RefreshQuickDbCard();
+            UpdateButtonsEnabled();
+            return;
+        }
 
         var settings = dlg.ResultSettings;
         if (_report.IsWildFlyRunning)
@@ -501,7 +592,6 @@ public partial class MainWindow : Window
     private async void BtnDownloadMenu_Click(object sender, RoutedEventArgs e)
     {
         var missing = GetMissingOfficialTools();
-        // Se já tem tudo instalado, oferece todas as 4 ferramentas oficiais caso queira baixar versão nova
         var toShow = missing.Count > 0
             ? missing
             : new List<OfficialToolInfo>
@@ -549,8 +639,8 @@ public partial class MainWindow : Window
         if (installed)
         {
             MessageBox.Show(
-                "Painel SICA (botões + troca de banco SicaDS) importado para o VS Code com sucesso!\n\n" +
-                "• Clique no ícone SICA na barra lateral esquerda do VS Code.\n" +
+                "Painel SICA (botões + Update Maven Alt+F5 + Clean Java WS + troca de banco SicaDS) importado para o VS Code com sucesso!\n\n" +
+                "• Clique no ícone SICA Dev na barra lateral esquerda do VS Code.\n" +
                 "• Se o VS Code já estava aberto, aperte Ctrl+Shift+P → Developer: Reload Window para atualizar.",
                 "Importado para o VS Code",
                 MessageBoxButton.OK,
@@ -622,7 +712,6 @@ public partial class MainWindow : Window
 
     private async void BtnAutoSetup_Click(object sender, RoutedEventArgs e)
     {
-        // Se faltar alguma ferramenta oficial, pergunta primeiro se quer baixar dos sites oficiais
         var missing = GetMissingOfficialTools();
         if (missing.Count > 0)
         {
@@ -771,7 +860,7 @@ public partial class MainWindow : Window
         {
             _tailCts.Cancel();
             _tailCts = null;
-            BtnTailLog.Content = "📄 Acompanhar server.log";
+            TxtTailLog.Text = "Acompanhar server.log";
             Log("INFO", "Acompanhamento de server.log encerrado.");
             return;
         }
@@ -786,7 +875,7 @@ public partial class MainWindow : Window
 
         _tailCts = new CancellationTokenSource();
         var ct = _tailCts.Token;
-        BtnTailLog.Content = "⏹ Parar server.log";
+        TxtTailLog.Text = "Parar server.log";
         Log("INFO", $"Acompanhando {logFile}...");
 
         _ = Task.Run(async () =>

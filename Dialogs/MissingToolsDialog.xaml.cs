@@ -24,6 +24,7 @@ public partial class MissingToolsDialog : Window
     public MissingToolsDialog(IEnumerable<OfficialToolInfo> missingTools)
     {
         InitializeComponent();
+        WindowThemeHelper.ApplyDarkTitleBar(this);
 
         foreach (var tool in missingTools)
         {

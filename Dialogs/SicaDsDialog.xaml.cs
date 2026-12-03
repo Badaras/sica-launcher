@@ -23,6 +23,7 @@ public partial class SicaDsDialog : Window
     public SicaDsDialog(string wildFlyPath, bool isWildFlyRunning)
     {
         InitializeComponent();
+        WindowThemeHelper.ApplyDarkTitleBar(this);
         _wildFlyPath = wildFlyPath;
         _isWildFlyRunning = isWildFlyRunning;
 

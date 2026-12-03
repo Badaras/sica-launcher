@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="SICA Launcher — Ambiente VS Code + WildFly 18"
         Icon="Assets/sica.ico"
-        Width="1040" Height="730"
-        MinWidth="840" MinHeight="600"
+        Width="1120" Height="760"
+        MinWidth="900" MinHeight="640"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgPrimary}"
         Foreground="{StaticResource TextPrimary}"
@@ -13,90 +13,105 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*" MinHeight="340"/>
+            <RowDefinition Height="*" MinHeight="380"/>
             <RowDefinition Height="6"/>
-            <RowDefinition Height="195" MinHeight="110"/>
+            <RowDefinition Height="180" MinHeight="110"/>
         </Grid.RowDefinitions>
 
         <!-- ==================== TOP HEADER BAR ==================== -->
-        <Border Grid.Row="0" Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="14,10">
+        <Border Grid.Row="0" Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="16,10">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                    <Image Source="Assets/sica-logo.png" Width="34" Height="34" Margin="0,0,10,0"
+                <!-- Brand -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                    <Image Source="Assets/sica-logo.png" Width="34" Height="34" Margin="0,0,11,0"
                            RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center"/>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="SICA Launcher" FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
-                        <TextBlock x:Name="TxtSubtitle" Text="VS Code • WildFly 18 • Java 8" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="SICA Launcher" FontSize="15.5" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
+                            <Border Background="#1E1B4B" BorderBrush="#4F46E5" BorderThickness="1" CornerRadius="5" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="v2.2" FontSize="9.5" FontWeight="SemiBold" Foreground="#A5B4FC"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock x:Name="TxtSubtitle" Text="VS Code • WildFly 18 • Java 8" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,1,0,0"/>
                     </StackPanel>
                 </StackPanel>
 
-                <!-- Live Status Pills (WrapPanel evita corte em telas menores/zoom) -->
+                <!-- Live Status Pills -->
                 <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Border x:Name="PillWildFly" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="14" Padding="10,4" Margin="3">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse x:Name="DotWildFly" Width="8" Height="8" Fill="#64748B" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="TxtWildFlyStatus" Text="WildFly: Parado" FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD5E1"/>
+                    <Border x:Name="PillWildFly" Height="28" Background="#131B2A" BorderBrush="#263449" BorderThickness="1" CornerRadius="14" Padding="11,0" Margin="3">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="DotWildFly" Width="7" Height="7" Fill="#64748B" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtWildFlyStatus" Text="WildFly: Parado" FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD5E1" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
 
-                    <Border x:Name="PillDebug" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="14" Padding="10,4" Margin="3">
-                        <TextBlock x:Name="TxtDebugStatus" Text="Debug :8787" FontSize="11.5" Foreground="#94A3B8"/>
+                    <Border x:Name="PillDebug" Height="28" Background="#131B2A" BorderBrush="#263449" BorderThickness="1" CornerRadius="14" Padding="10,0" Margin="3">
+                        <TextBlock x:Name="TxtDebugStatus" Text="Debug :8787" FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center"/>
                     </Border>
 
-                    <Button x:Name="BtnHttpPill" Click="BtnOpenBrowser_Click" Cursor="Hand" Margin="3" ToolTip="Abrir SICA no navegador">
+                    <Button x:Name="BtnHttpPill" Click="BtnOpenBrowser_Click" Cursor="Hand" Height="28" Margin="3" ToolTip="Abrir SICA no navegador">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border x:Name="Bd" Background="#1E293B" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="14" Padding="10,4">
-                                    <TextBlock Text="{TemplateBinding Content}" FontSize="11.5" FontWeight="SemiBold" Foreground="#38BDF8"/>
+                                <Border x:Name="Bd" Background="#0D2234" BorderBrush="#0284C7" BorderThickness="1" CornerRadius="14" Padding="10,0">
+                                    <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter TargetName="Bd" Property="Background" Value="#0C4A6E"/>
+                                        <Setter TargetName="Bd" Property="BorderBrush" Value="#38BDF8"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
                         </Button.Template>
-                        <Button.Content>HTTP :8080</Button.Content>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconGlobe}" Stroke="#38BDF8" StrokeThickness="1.7" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtHttpPill" Text="HTTP :8080" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </Button>
 
-                    <Button x:Name="BtnDbPill" Click="BtnDbPill_Click" Cursor="Hand" Margin="3" ToolTip="Clique para trocar rapidamente de perfil de banco (para e reinicia o WildFly)">
+                    <Button x:Name="BtnDbPill" Click="BtnDbPill_Click" Cursor="Hand" Height="28" Margin="3" ToolTip="Clique para trocar rapidamente de perfil de banco (para e reinicia o WildFly)">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border x:Name="Bd" Background="#1E293B" BorderBrush="#818CF8" BorderThickness="1" CornerRadius="14" Padding="10,4">
-                                    <TextBlock Text="{TemplateBinding Content}" FontSize="11.5" FontWeight="SemiBold" Foreground="#C7D2FE"/>
+                                <Border x:Name="Bd" Background="#181838" BorderBrush="#6366F1" BorderThickness="1" CornerRadius="14" Padding="10,0">
+                                    <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter TargetName="Bd" Property="Background" Value="#312E81"/>
+                                        <Setter TargetName="Bd" Property="BorderBrush" Value="#818CF8"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
                         </Button.Template>
-                        <Button.Content>🗄 Banco: — ▾</Button.Content>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconDatabase}" Stroke="#A5B4FC" StrokeThickness="1.7" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtDbPill" Text="Banco: —" FontSize="11.5" FontWeight="SemiBold" Foreground="#C7D2FE" VerticalAlignment="Center"/>
+                            <Path Data="{StaticResource IconChevronDown}" Stroke="#A5B4FC" StrokeThickness="1.8" Width="10" Height="10" Stretch="Uniform" Margin="5,1,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </Button>
 
-                    <Border x:Name="PillDeploy" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="14" Padding="10,4" Margin="3">
-                        <TextBlock x:Name="TxtDeployStatus" Text="Deploy: —" FontSize="11.5" Foreground="#94A3B8"/>
+                    <Border x:Name="PillDeploy" Height="28" Background="#131B2A" BorderBrush="#263449" BorderThickness="1" CornerRadius="14" Padding="10,0" Margin="3">
+                        <TextBlock x:Name="TxtDeployStatus" Text="Deploy: —" FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center"/>
                     </Border>
                 </WrapPanel>
             </Grid>
         </Border>
 
         <!-- ==================== MAIN 2-COLUMN DASHBOARD ==================== -->
-        <Grid Grid.Row="1" Margin="14,12,14,6">
+        <Grid Grid.Row="1" Margin="14,12,14,4">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.32*" MinWidth="420"/>
+                <ColumnDefinition Width="1.26*" MinWidth="440"/>
                 <ColumnDefinition Width="12"/>
-                <ColumnDefinition Width="1*" MinWidth="330" MaxWidth="420"/>
+                <ColumnDefinition Width="1*" MinWidth="365" MaxWidth="445"/>
             </Grid.ColumnDefinitions>
 
-            <!-- LEFT COLUMN: ENVIRONMENT DIAGNOSTICS & PATHS -->
-            <Border Grid.Column="0" Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="12">
+            <!-- ==================== LEFT COLUMN: DIAGNOSTICS & PATHS ==================== -->
+            <Border Grid.Column="0" Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="14,12">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -104,133 +119,212 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <Grid Grid.Row="0" Margin="2,0,2,8">
-                        <TextBlock Text="DIAGNÓSTICO &amp; CAMINHOS DO AMBIENTE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondary}"/>
-                        <TextBlock x:Name="TxtExeDir" HorizontalAlignment="Right" FontSize="10.5" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
+                    <Grid Grid.Row="0" Margin="2,0,2,10">
+                        <TextBlock Text="DIAGNÓSTICO &amp; CAMINHOS DO AMBIENTE" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtExeDir" HorizontalAlignment="Right" FontSize="10.5" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" MaxWidth="290" VerticalAlignment="Center"/>
                     </Grid>
 
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
                         <StackPanel>
                             <!-- Card 1: Projeto SICA -->
-                            <Border x:Name="CardProject" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="3,1,1,1" CornerRadius="8" Padding="10,8" Margin="0,0,0,7">
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                        <TextBlock x:Name="IconProject" Text="●" FontSize="12.5" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Projeto SICA" FontWeight="SemiBold" FontSize="12.5"/>
-                                        <TextBlock x:Name="SummaryProject" Margin="7,0,0,0" FontSize="11.5" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="TxtProjectPath" Style="{StaticResource DarkTextBoxStyle}" Margin="0,0,6,0" LostFocus="PathBox_LostFocus"/>
-                                        <Button Grid.Column="1" Content="Procurar..." Style="{StaticResource MiniButtonStyle}" Click="BrowseProject_Click"/>
-                                    </Grid>
-                                    <TextBlock x:Name="DetailProject" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Card 2: JDK 8 -->
-                            <Border x:Name="CardJdk8" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="3,1,1,1" CornerRadius="8" Padding="10,8" Margin="0,0,0,7">
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                        <TextBlock x:Name="IconJdk8" Text="●" FontSize="12.5" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="JDK 8 (Java 1.8)" FontWeight="SemiBold" FontSize="12.5"/>
-                                        <TextBlock x:Name="SummaryJdk8" Margin="7,0,0,0" FontSize="11.5" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="TxtJdk8Path" Style="{StaticResource DarkTextBoxStyle}" Margin="0,0,6,0" LostFocus="PathBox_LostFocus"/>
-                                        <Button Grid.Column="1" Content="Procurar..." Style="{StaticResource MiniButtonStyle}" Click="BrowseJdk8_Click"/>
-                                        <Button x:Name="BtnDownloadJdk8" Grid.Column="2" Content="⬇ Baixar" Style="{StaticResource MiniButtonStyle}" BorderBrush="#38BDF8" Foreground="#38BDF8" Margin="5,0,0,0" Visibility="Collapsed" Click="BtnDownloadJdk8_Click" ToolTip="Baixar JDK 8 oficial (Eclipse Adoptium Temurin)"/>
-                                    </Grid>
-                                    <TextBlock x:Name="DetailJdk8" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Card 3: Maven -->
-                            <Border x:Name="CardMaven" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="3,1,1,1" CornerRadius="8" Padding="10,8" Margin="0,0,0,7">
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                        <TextBlock x:Name="IconMaven" Text="●" FontSize="12.5" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Apache Maven" FontWeight="SemiBold" FontSize="12.5"/>
-                                        <TextBlock x:Name="SummaryMaven" Margin="7,0,0,0" FontSize="11.5" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="TxtMavenPath" Style="{StaticResource DarkTextBoxStyle}" Margin="0,0,6,0" LostFocus="PathBox_LostFocus"/>
-                                        <Button Grid.Column="1" Content="Procurar..." Style="{StaticResource MiniButtonStyle}" Click="BrowseMaven_Click"/>
-                                        <Button x:Name="BtnDownloadMaven" Grid.Column="2" Content="⬇ Baixar" Style="{StaticResource MiniButtonStyle}" BorderBrush="#38BDF8" Foreground="#38BDF8" Margin="5,0,0,0" Visibility="Collapsed" Click="BtnDownloadMaven_Click" ToolTip="Baixar Apache Maven 3.9.9 oficial"/>
-                                    </Grid>
-                                    <TextBlock x:Name="DetailMaven" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Card 4: WildFly 18 -->
-                            <Border x:Name="CardWildFly" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="3,1,1,1" CornerRadius="8" Padding="10,8" Margin="0,0,0,7">
-                                <StackPanel>
-                                    <Grid Margin="0,0,0,4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock x:Name="IconWildFly" Text="●" FontSize="12.5" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="WildFly 18" FontWeight="SemiBold" FontSize="12.5"/>
-                                            <TextBlock x:Name="SummaryWildFly" Margin="7,0,0,0" FontSize="11.5" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                        <Button x:Name="BtnConfigSicaDS" HorizontalAlignment="Right" Content="🗄 Banco (SicaDS)" Style="{StaticResource MiniButtonStyle}" Padding="8,2" FontSize="10.5" BorderBrush="#818CF8" Foreground="#C7D2FE" Visibility="Collapsed" Click="BtnConfigSicaDS_Click" ToolTip="Editar banco, string JDBC, usuário/senha e perfis salvos no standalone.xml"/>
-                                    </Grid>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="TxtWildFlyPath" Style="{StaticResource DarkTextBoxStyle}" Margin="0,0,6,0" LostFocus="PathBox_LostFocus"/>
-                                        <Button Grid.Column="1" Content="Procurar..." Style="{StaticResource MiniButtonStyle}" Click="BrowseWildFly_Click"/>
-                                        <Button x:Name="BtnDownloadWildFly" Grid.Column="2" Content="⬇ Baixar" Style="{StaticResource MiniButtonStyle}" BorderBrush="#38BDF8" Foreground="#38BDF8" Margin="5,0,0,0" Visibility="Collapsed" Click="BtnDownloadWildFly_Click" ToolTip="Baixar WildFly 18.0.1.Final oficial + driver SQL Server"/>
-                                    </Grid>
-                                    <TextBlock x:Name="DetailWildFly" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Card 5: VS Code & Extensões -->
-                            <Border x:Name="CardVsCode" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="3,1,1,1" CornerRadius="8" Padding="10,8" Margin="0,0,0,7">
+                            <Border x:Name="CardProject" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="9" Margin="0,0,0,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="4"/>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
-                                            <TextBlock x:Name="IconVsCode" Text="●" FontSize="12.5" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="VS Code &amp; Extensões" FontWeight="SemiBold" FontSize="12.5"/>
-                                            <TextBlock x:Name="SummaryVsCode" Margin="7,0,0,0" FontSize="11.5" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                        <TextBlock x:Name="DetailVsCode" FontSize="11" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                                        <Button x:Name="BtnInstallPanel" Content="🧩 Instalar Painel VS Code" Style="{StaticResource MiniButtonStyle}" BorderBrush="#10B981" Foreground="#6EE7B7" Visibility="Collapsed" Click="BtnInstallPanel_Click" ToolTip="Instala/atualiza o Painel SICA fixo na barra lateral do VS Code (botões + troca de banco)"/>
-                                        <Button x:Name="BtnDownloadVsCode" Content="⬇ Baixar VS Code" Style="{StaticResource MiniButtonStyle}" BorderBrush="#38BDF8" Foreground="#38BDF8" Margin="5,0,0,0" Visibility="Collapsed" Click="BtnDownloadVsCode_Click"/>
+                                    <Border x:Name="AccentProject" Grid.Column="0" Background="#10B981" CornerRadius="9,0,0,9"/>
+                                    <StackPanel Grid.Column="1" Margin="12,9,11,9">
+                                        <Grid Margin="0,0,0,6">
+                                            <TextBlock Text="Projeto SICA" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
+                                            <Border x:Name="BadgeProject" HorizontalAlignment="Right" Background="#0D281E" BorderBrush="#4410B981" BorderThickness="1" CornerRadius="10" Padding="8,2">
+                                                <TextBlock x:Name="SummaryProject" Text="Verificando..." FontSize="10.5" FontWeight="SemiBold" Foreground="#34D399"/>
+                                            </Border>
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="TxtProjectPath" Style="{StaticResource DarkTextBoxStyle}" Height="29" Margin="0,0,6,0" LostFocus="PathBox_LostFocus"/>
+                                            <Button Grid.Column="1" Content="Procurar..." Style="{StaticResource MiniButtonStyle}" Height="29" Click="BrowseProject_Click"/>
+                                        </Grid>
+                                        <TextBlock x:Name="DetailProject" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,5,0,0" TextWrapping="Wrap"/>
                                     </StackPanel>
                                 </Grid>
                             </Border>
 
-                            <!-- Card 6: Workspace .vscode & Pastas Auxiliares -->
-                            <Border x:Name="CardSetup" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="3,1,1,1" CornerRadius="8" Padding="10,8">
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
-                                        <TextBlock x:Name="IconSetup" Text="●" FontSize="12.5" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Workspace (.vscode) &amp; Pastas C:\DESE" FontWeight="SemiBold" FontSize="12.5"/>
+                            <!-- Card 2: JDK 8 -->
+                            <Border x:Name="CardJdk8" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="9" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="4"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="AccentJdk8" Grid.Column="0" Background="#10B981" CornerRadius="9,0,0,9"/>
+                                    <StackPanel Grid.Column="1" Margin="12,9,11,9">
+                                        <Grid Margin="0,0,0,6">
+                                            <TextBlock Text="JDK 8 (Java 1.8)" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
+                                            <Border x:Name="BadgeJdk8" HorizontalAlignment="Right" Background="#0D281E" BorderBrush="#4410B981" BorderThickness="1" CornerRadius="10" Padding="8,2">
+                                                <TextBlock x:Name="SummaryJdk8" Text="Verificando..." FontSize="10.5" FontWeight="SemiBold" Foreground="#34D399"/>
+                                            </Border>
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="TxtJdk8Path" Style="{StaticResource DarkTextBoxStyle}" Height="29" Margin="0,0,6,0" LostFocus="PathBox_LostFocus"/>
+                                            <Button Grid.Column="1" Content="Procurar..." Style="{StaticResource MiniButtonStyle}" Height="29" Click="BrowseJdk8_Click"/>
+                                            <Button x:Name="BtnDownloadJdk8" Grid.Column="2" Style="{StaticResource MiniButtonStyle}" Height="29" BorderBrush="#0284C7" Foreground="#7DD3FC" Margin="6,0,0,0" Visibility="Collapsed" Click="BtnDownloadJdk8_Click" ToolTip="Baixar JDK 8 oficial (Eclipse Adoptium Temurin)">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="{StaticResource IconDownload}" Stroke="#38BDF8" StrokeThickness="1.8" Width="12" Height="12" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="Baixar" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+                                        <TextBlock x:Name="DetailJdk8" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,5,0,0" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                    <TextBlock x:Name="DetailSetup" FontSize="11" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
-                                </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Card 3: Apache Maven -->
+                            <Border x:Name="CardMaven" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="9" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="4"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="AccentMaven" Grid.Column="0" Background="#10B981" CornerRadius="9,0,0,9"/>
+                                    <StackPanel Grid.Column="1" Margin="12,9,11,9">
+                                        <Grid Margin="0,0,0,6">
+                                            <TextBlock Text="Apache Maven" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
+                                            <Border x:Name="BadgeMaven" HorizontalAlignment="Right" Background="#0D281E" BorderBrush="#4410B981" BorderThickness="1" CornerRadius="10" Padding="8,2">
+                                                <TextBlock x:Name="SummaryMaven" Text="Verificando..." FontSize="10.5" FontWeight="SemiBold" Foreground="#34D399"/>
+                                            </Border>
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="TxtMavenPath" Style="{StaticResource DarkTextBoxStyle}" Height="29" Margin="0,0,6,0" LostFocus="PathBox_LostFocus"/>
+                                            <Button Grid.Column="1" Content="Procurar..." Style="{StaticResource MiniButtonStyle}" Height="29" Click="BrowseMaven_Click"/>
+                                            <Button x:Name="BtnDownloadMaven" Grid.Column="2" Style="{StaticResource MiniButtonStyle}" Height="29" BorderBrush="#0284C7" Foreground="#7DD3FC" Margin="6,0,0,0" Visibility="Collapsed" Click="BtnDownloadMaven_Click" ToolTip="Baixar Apache Maven 3.9.9 oficial">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="{StaticResource IconDownload}" Stroke="#38BDF8" StrokeThickness="1.8" Width="12" Height="12" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="Baixar" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+                                        <TextBlock x:Name="DetailMaven" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,5,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Card 4: WildFly 18 -->
+                            <Border x:Name="CardWildFly" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="9" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="4"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="AccentWildFly" Grid.Column="0" Background="#10B981" CornerRadius="9,0,0,9"/>
+                                    <StackPanel Grid.Column="1" Margin="12,9,11,9">
+                                        <Grid Margin="0,0,0,6">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="WildFly 18" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
+                                                <Border x:Name="BadgeWildFly" Background="#0D281E" BorderBrush="#4410B981" BorderThickness="1" CornerRadius="10" Padding="8,2" Margin="8,0,0,0">
+                                                    <TextBlock x:Name="SummaryWildFly" Text="Verificando..." FontSize="10.5" FontWeight="SemiBold" Foreground="#34D399"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <Button x:Name="BtnConfigSicaDS" HorizontalAlignment="Right" Style="{StaticResource MiniButtonStyle}" Padding="8,3" FontSize="10.5" BorderBrush="#6366F1" Foreground="#C7D2FE" Visibility="Collapsed" Click="BtnConfigSicaDS_Click" ToolTip="Editar banco, string JDBC, usuário/senha e perfis salvos no standalone.xml">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="{StaticResource IconDatabase}" Stroke="#A5B4FC" StrokeThickness="1.7" Width="11" Height="11" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                    <TextBlock x:Name="TxtConfigSicaDS" Text="Banco (SicaDS)" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="TxtWildFlyPath" Style="{StaticResource DarkTextBoxStyle}" Height="29" Margin="0,0,6,0" LostFocus="PathBox_LostFocus"/>
+                                            <Button Grid.Column="1" Content="Procurar..." Style="{StaticResource MiniButtonStyle}" Height="29" Click="BrowseWildFly_Click"/>
+                                            <Button x:Name="BtnDownloadWildFly" Grid.Column="2" Style="{StaticResource MiniButtonStyle}" Height="29" BorderBrush="#0284C7" Foreground="#7DD3FC" Margin="6,0,0,0" Visibility="Collapsed" Click="BtnDownloadWildFly_Click" ToolTip="Baixar WildFly 18.0.1.Final oficial + driver SQL Server">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="{StaticResource IconDownload}" Stroke="#38BDF8" StrokeThickness="1.8" Width="12" Height="12" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="Baixar" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+                                        <TextBlock x:Name="DetailWildFly" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,5,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Card 5: VS Code & Extensões -->
+                            <Border x:Name="CardVsCode" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="9" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="4"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="AccentVsCode" Grid.Column="0" Background="#10B981" CornerRadius="9,0,0,9"/>
+                                    <Grid Grid.Column="1" Margin="12,9,11,9">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                                <TextBlock Text="VS Code &amp; Extensões" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
+                                                <Border x:Name="BadgeVsCode" Background="#0D281E" BorderBrush="#4410B981" BorderThickness="1" CornerRadius="10" Padding="8,2" Margin="8,0,0,0">
+                                                    <TextBlock x:Name="SummaryVsCode" Text="Verificando..." FontSize="10.5" FontWeight="SemiBold" Foreground="#34D399"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock x:Name="DetailVsCode" FontSize="11" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                            <Button x:Name="BtnInstallPanel" Style="{StaticResource MiniButtonStyle}" BorderBrush="#10B981" Foreground="#6EE7B7" Visibility="Collapsed" Click="BtnInstallPanel_Click" ToolTip="Instala/atualiza o Painel SICA fixo na barra lateral do VS Code">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="{StaticResource IconPuzzle}" Stroke="#34D399" StrokeThickness="1.7" Width="12" Height="12" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                    <TextBlock x:Name="TxtInstallPanel" Text="Painel VS Code" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <Button x:Name="BtnDownloadVsCode" Style="{StaticResource MiniButtonStyle}" BorderBrush="#0284C7" Foreground="#7DD3FC" Margin="6,0,0,0" Visibility="Collapsed" Click="BtnDownloadVsCode_Click">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="{StaticResource IconDownload}" Stroke="#38BDF8" StrokeThickness="1.8" Width="12" Height="12" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="Baixar VS Code" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+
+                            <!-- Card 6: Workspace .vscode & Pastas Auxiliares -->
+                            <Border x:Name="CardSetup" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="9">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="4"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="AccentSetup" Grid.Column="0" Background="#10B981" CornerRadius="9,0,0,9"/>
+                                    <StackPanel Grid.Column="1" Margin="12,9,11,9">
+                                        <Grid Margin="0,0,0,4">
+                                            <TextBlock Text="Workspace (.vscode) &amp; Pastas C:\DESE" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
+                                            <Border x:Name="BadgeSetup" HorizontalAlignment="Right" Background="#0D281E" BorderBrush="#4410B981" BorderThickness="1" CornerRadius="10" Padding="8,2">
+                                                <TextBlock x:Name="SummarySetup" Text="OK" FontSize="10.5" FontWeight="SemiBold" Foreground="#34D399"/>
+                                            </Border>
+                                        </Grid>
+                                        <TextBlock x:Name="DetailSetup" FontSize="11" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Grid>
                             </Border>
                         </StackPanel>
                     </ScrollViewer>
@@ -239,81 +333,215 @@
                     <Grid Grid.Row="2" Margin="0,10,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="6"/>
+                            <ColumnDefinition Width="7"/>
                             <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="6"/>
+                            <ColumnDefinition Width="7"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Button x:Name="BtnRescan" Grid.Column="0" Content="🔍 Re-escanear" Style="{StaticResource ActionButtonStyle}" HorizontalContentAlignment="Center" Padding="10,8" FontSize="12" Click="BtnRescan_Click"/>
-                        <Button x:Name="BtnDownloadMenu" Grid.Column="2" Content="⬇ Baixar Oficiais" Style="{StaticResource ActionButtonStyle}" HorizontalContentAlignment="Center" Padding="10,8" FontSize="12" BorderBrush="#38BDF8" Foreground="#38BDF8" Click="BtnDownloadMenu_Click" ToolTip="Baixar JDK 8, Maven, WildFly ou VS Code direto dos sites oficiais"/>
-                        <Button x:Name="BtnAutoSetup" Grid.Column="4" Content="⚙ Configurar Tudo (1-Clique)" Style="{StaticResource PrimaryIndigoButtonStyle}" Padding="10,8" FontSize="12" Click="BtnAutoSetup_Click"/>
+
+                        <Button x:Name="BtnRescan" Grid.Column="0" Style="{StaticResource ActionButtonStyle}" HorizontalContentAlignment="Center" Padding="11,9" FontSize="12" Click="BtnRescan_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconSearch}" Stroke="#94A3B8" StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Re-escanear" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="BtnDownloadMenu" Grid.Column="2" Style="{StaticResource ActionButtonStyle}" HorizontalContentAlignment="Center" Padding="11,9" FontSize="12" BorderBrush="#0284C7" Foreground="#7DD3FC" Click="BtnDownloadMenu_Click" ToolTip="Baixar JDK 8, Maven, WildFly ou VS Code direto dos sites oficiais">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconDownload}" Stroke="#38BDF8" StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Baixar Oficiais" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="BtnAutoSetup" Grid.Column="4" Style="{StaticResource PrimaryIndigoButtonStyle}" Padding="12,9" FontSize="12" Click="BtnAutoSetup_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconSliders}" Stroke="#FFFFFF" StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Configurar Tudo (1-Clique)" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                     </Grid>
                 </Grid>
             </Border>
 
-            <!-- RIGHT COLUMN: 1-CLICK LAUNCHER CONTROLS -->
-            <Border Grid.Column="2" Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="12">
+            <!-- ==================== RIGHT COLUMN: CONTROL PANEL ==================== -->
+            <Border Grid.Column="2" Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="14,12">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Text="PAINEL DE CONTROLE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondary}" Margin="2,0,0,8"/>
+                    <TextBlock Grid.Row="0" Text="PAINEL DE CONTROLE" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource TextMuted}" Margin="2,0,0,9"/>
 
-                    <!-- Hero Play Card -->
-                    <Border Grid.Row="1" Background="#0D2620" BorderBrush="#10B981" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,0,10">
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,3,0">
                         <StackPanel>
-                            <Button x:Name="BtnLaunchAll" Content="🚀  INICIAR SICA COMPLETO" Style="{StaticResource HeroPlayButtonStyle}" FontSize="13.5" Padding="12,11" Click="BtnLaunchAll_Click"/>
-                            <TextBlock Text="Configura → Build (se sem EAR) → Deploy Exploded → WildFly Debug (8787) → VS Code"
-                                       FontSize="10.5" Foreground="#A7F3D0" TextWrapping="Wrap" TextAlignment="Center" Margin="2,6,2,0"/>
-                            <CheckBox x:Name="ChkVsCodeTerminal" IsChecked="True" Foreground="#D1FAE5" FontSize="11"
-                                      HorizontalAlignment="Center" Margin="0,7,0,0"
-                                      Checked="ChkVsCodeTerminal_Changed" Unchecked="ChkVsCodeTerminal_Changed"
-                                      Content="Abrir terminal do WildFly dentro do VS Code"/>
-                        </StackPanel>
-                    </Border>
+                            <!-- 1. Hero Launch Card -->
+                            <Border CornerRadius="10" BorderBrush="#5510B981" BorderThickness="1" Padding="11" Margin="0,0,0,9">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#0A231E" Offset="0"/>
+                                        <GradientStop Color="#0F1926" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <StackPanel>
+                                    <Button x:Name="BtnLaunchAll" Style="{StaticResource HeroPlayButtonStyle}" Click="BtnLaunchAll_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconPlay}" Fill="#FFFFFF" Width="13" Height="13" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="INICIAR SICA COMPLETO" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
 
-                    <!-- Action Buttons Grid -->
-                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                        <StackPanel>
-                            <Button x:Name="BtnExportToVsCode" Content="🧩  Importar Painel e Botões para o VS Code"
-                                    Style="{StaticResource PrimaryIndigoButtonStyle}"
-                                    FontSize="12" Padding="10,9" Margin="0,0,0,9"
+                                    <TextBlock Text="Configura • Build (se sem EAR) • Deploy Exploded • Debug 8787"
+                                               FontSize="10.5" Foreground="#A7F3D0" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="2,7,2,0"/>
+
+                                    <Border Height="1" Background="#2810B981" Margin="0,8,0,8"/>
+
+                                    <CheckBox x:Name="ChkVsCodeTerminal" IsChecked="True"
+                                              Style="{StaticResource ModernToggleSwitchStyle}"
+                                              Foreground="#D1FAE5"
+                                              HorizontalAlignment="Center"
+                                              Checked="ChkVsCodeTerminal_Changed" Unchecked="ChkVsCodeTerminal_Changed"
+                                              Content="Abrir WildFly no terminal do VS Code"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 2. Importar Painel VS Code -->
+                            <Button x:Name="BtnExportToVsCode" Style="{StaticResource PrimaryIndigoButtonStyle}" Padding="12,9" Margin="0,0,0,10"
                                     Click="BtnInstallPanel_Click"
-                                    ToolTip="Instala/atualiza o Painel SICA fixo na barra lateral do VS Code com todos os botões e troca de banco"/>
+                                    ToolTip="Instala/atualiza o Painel SICA v2.1 na barra lateral do VS Code com botões, Update Maven (Alt+F5), Clean Java WS e troca de banco">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconPuzzle}" Stroke="#FFFFFF" StrokeThickness="1.8" Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Importar Painel pro VS Code" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Border x:Name="BadgeVsCodePanel" Background="#312E81" BorderBrush="#66A5B4FC" BorderThickness="1" CornerRadius="8" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtBadgeVsCodePanel" Text="v2.1" FontSize="9.5" FontWeight="Bold" Foreground="#E0E7FF"/>
+                                    </Border>
+                                </StackPanel>
+                            </Button>
 
-                            <UniformGrid Columns="2" VerticalAlignment="Top">
-                                <Button x:Name="BtnStartWildFly" Content="▶ Iniciar WildFly" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnStartWildFly_Click"/>
-                                <Button x:Name="BtnStopWildFly" Content="⏹ Parar WildFly" Style="{StaticResource DangerButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnStopWildFly_Click"/>
+                            <!-- 3. Banco de Dados Rápido (SicaDS) -->
+                            <Border x:Name="CardQuickDb" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="9" Padding="11,9" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,5">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconDatabase}" Stroke="#818CF8" StrokeThickness="1.7" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="BANCO DE DADOS (SICADS)" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <Button x:Name="BtnQuickConfigDb" HorizontalAlignment="Right" Content="Configurar" Style="{StaticResource MiniButtonStyle}" Padding="7,2" FontSize="10.5" Click="BtnConfigSicaDS_Click"/>
+                                    </Grid>
 
-                                <Button x:Name="BtnBuild" Content="🔨 Build Maven" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnBuild_Click"/>
-                                <Button x:Name="BtnDeploy" Content="📦 Deploy Exploded" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnDeploy_Click"/>
+                                    <TextBlock x:Name="TxtQuickDbActive" Text="Ativo: —" FontSize="11.5" FontWeight="SemiBold" Foreground="#E2E8F0" TextTrimming="CharacterEllipsis" Margin="0,0,0,7"/>
 
-                                <Button x:Name="BtnRedeploy" Content="⚡ Redeploy Rápido" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnRedeploy_Click"/>
-                                <Button x:Name="BtnAutoSync" Content="🔄 Auto-Sync: OFF" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnAutoSync_Click"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox x:Name="CmbDbProfiles" Grid.Column="0" Style="{StaticResource DarkComboBoxStyle}" Height="29" Margin="0,0,5,0" ToolTip="Selecione um perfil de banco salvo"/>
+                                        <Button x:Name="BtnQuickSwitchDb" Grid.Column="1" Style="{StaticResource PrimaryIndigoButtonStyle}" Height="29" Padding="9,0" FontSize="11" Margin="0,0,5,0" Click="BtnQuickSwitchDb_Click" ToolTip="Para o WildFly, grava o perfil no standalone.xml e sobe novamente">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconSync}" Stroke="#FFFFFF" StrokeThickness="1.8" Width="11" Height="11" Stretch="Uniform" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Trocar" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="BtnTestDS" Grid.Column="2" Style="{StaticResource MiniButtonStyle}" Height="29" Padding="8,0" FontSize="11" Click="BtnTestDS_Click" ToolTip="Testa o pool java:/SicaDS com o WildFly rodando">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconFlask}" Stroke="#34D399" StrokeThickness="1.7" Width="11" Height="11" Stretch="Uniform" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Testar" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
 
-                                <Button x:Name="BtnTestDS" Content="🧪 Testar SicaDS" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnTestDS_Click"/>
-                                <Button x:Name="BtnCleanServer" Content="🧹 Limpar Servidor" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnCleanServer_Click"/>
+                            <!-- 4. Servidor WildFly -->
+                            <TextBlock Text="SERVIDOR WILDFLY" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMuted}" Margin="2,0,0,6"/>
+                            <UniformGrid Columns="2" Margin="0,0,0,10">
+                                <Button x:Name="BtnStartWildFly" Style="{StaticResource ActionButtonStyle}" Margin="0,0,4,6" Click="BtnStartWildFly_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconPlay}" Fill="#34D399" Width="11" Height="11" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Iniciar WildFly" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnStopWildFly" Style="{StaticResource DangerButtonStyle}" Margin="4,0,0,6" Click="BtnStopWildFly_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconStop}" Fill="#F87171" Width="10" Height="10" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Parar WildFly" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
 
-                                <Button x:Name="BtnOpenVsCode" Content="💻 Abrir VS Code" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnOpenVsCode_Click"/>
-                                <Button x:Name="BtnOpenBrowser" Content="🌐 Abrir SICA" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnOpenBrowser_Click"/>
-
-                                <Button x:Name="BtnMetamodelo" Content="🧬 Metamodelo JPA" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,0" Click="BtnMetamodelo_Click"/>
-                                <Button x:Name="BtnOpenLogs" Content="📂 Pasta de Logs" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,0" Click="BtnOpenLogs_Click"/>
+                                <Button x:Name="BtnOpenBrowser" Style="{StaticResource ActionButtonStyle}" Margin="0,0,4,0" Click="BtnOpenBrowser_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconGlobe}" Stroke="#38BDF8" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Abrir SICA" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnOpenLogs" Style="{StaticResource ActionButtonStyle}" Margin="4,0,0,0" Click="BtnOpenLogs_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconFolder}" Stroke="#FBBF24" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Pasta de Logs" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
                             </UniformGrid>
+
+                            <!-- 5. Build, Deploy & Ferramentas -->
+                            <TextBlock Text="BUILD, DEPLOY &amp; FERRAMENTAS" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMuted}" Margin="2,0,0,6"/>
+                            <UniformGrid Columns="2">
+                                <Button x:Name="BtnBuild" Style="{StaticResource ActionButtonStyle}" Margin="0,0,4,6" Click="BtnBuild_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconHammer}" Stroke="#A5B4FC" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Build Maven" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnDeploy" Style="{StaticResource ActionButtonStyle}" Margin="4,0,0,6" Click="BtnDeploy_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconBox}" Stroke="#38BDF8" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Deploy Exploded" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button x:Name="BtnRedeploy" Style="{StaticResource ActionButtonStyle}" Margin="0,0,4,6" Click="BtnRedeploy_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconBolt}" Stroke="#FBBF24" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Redeploy Rápido" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnAutoSync" Style="{StaticResource ActionButtonStyle}" Margin="4,0,0,6" Click="BtnAutoSync_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path x:Name="IconAutoSyncPath" Data="{StaticResource IconSync}" Stroke="#94A3B8" StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtAutoSync" Text="Auto-Sync: OFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button x:Name="BtnMetamodelo" Style="{StaticResource ActionButtonStyle}" Margin="0,0,4,6" Click="BtnMetamodelo_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconLayers}" Stroke="#C084FC" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Metamodelo JPA" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnCleanServer" Style="{StaticResource DangerButtonStyle}" Margin="4,0,0,6" Click="BtnCleanServer_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconTrash}" Stroke="#FCA5A5" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Limpar Servidor" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </UniformGrid>
+
+                            <Button x:Name="BtnOpenVsCode" Style="{StaticResource ActionButtonStyle}" HorizontalContentAlignment="Center" Margin="0,0,0,2" Click="BtnOpenVsCode_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconCode}" Stroke="#38BDF8" StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Abrir Projeto no VS Code" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                     </ScrollViewer>
 
                     <!-- Tip Footer -->
-                    <Border Grid.Row="3" Background="#131F36" BorderBrush="#263450" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,8,0,0">
+                    <Border Grid.Row="2" Background="#111927" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,9,0,0">
                         <TextBlock FontSize="10.5" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap">
-                            <Run Text="Debug no VS Code: " FontWeight="Bold" Foreground="#38BDF8"/>
-                            <Run Text="F5 → "/>
-                            <Run Text="WildFly: anexar debug + auto-sync" FontWeight="SemiBold" Foreground="#E2E8F0"/>
-                            <Run Text=" (porta 8787)."/>
+                            <Run Text="Dica VS Code: " FontWeight="SemiBold" Foreground="#38BDF8"/>
+                            <Run Text="Alt+F5 atualiza Maven • F5 anexa debug + auto-sync (:8787)."/>
                         </TextBlock>
                     </Border>
                 </Grid>
@@ -332,30 +560,43 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Background="{StaticResource BgSurface}" CornerRadius="10,10,0,0" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="12,5">
+                <Border Grid.Row="0" Background="{StaticResource BgSurface}" CornerRadius="10,10,0,0" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="12,6">
                     <Grid>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="CONSOLE AO VIVO" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="TxtRunningTask" Margin="10,0,0,0" FontSize="11" FontWeight="SemiBold" Foreground="#38BDF8" VerticalAlignment="Center"/>
+                            <Path Data="{StaticResource IconTerminal}" Stroke="#6366F1" StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="CONSOLE AO VIVO" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                            <Border x:Name="PillRunningTask" Background="#0D2234" BorderBrush="#660284C7" BorderThickness="1" CornerRadius="9" Padding="8,1" Margin="10,0,0,0" Visibility="Collapsed">
+                                <TextBlock x:Name="TxtRunningTask" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC" VerticalAlignment="Center"/>
+                            </Border>
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button x:Name="BtnTailLog" Content="📄 Acompanhar server.log" Style="{StaticResource MiniButtonStyle}" Margin="0,0,6,0" Click="BtnTailLog_Click"/>
+                            <Button x:Name="BtnTailLog" Style="{StaticResource MiniButtonStyle}" Margin="0,0,6,0" Click="BtnTailLog_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconFileText}" Stroke="#94A3B8" StrokeThickness="1.7" Width="11" Height="11" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtTailLog" Text="Acompanhar server.log" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                             <Button x:Name="BtnClearLog" Content="Limpar" Style="{StaticResource MiniButtonStyle}" Margin="0,0,6,0" Click="BtnClearLog_Click"/>
-                            <Button x:Name="BtnCancelTask" Content="✖ Cancelar" Style="{StaticResource DangerButtonStyle}" Padding="8,4" FontSize="11" IsEnabled="False" Click="BtnCancelTask_Click"/>
+                            <Button x:Name="BtnCancelTask" Style="{StaticResource DangerButtonStyle}" Padding="8,4" FontSize="11" IsEnabled="False" Click="BtnCancelTask_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconClose}" Stroke="#FCA5A5" StrokeThickness="1.8" Width="10" Height="10" Stretch="Uniform" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Cancelar" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                     </Grid>
                 </Border>
 
                 <!-- Barra de progresso de downloads oficiais -->
-                <Border x:Name="DownloadProgressBarPanel" Grid.Row="1" Background="#0F1C34" BorderBrush="#1E3A5F" BorderThickness="0,0,0,1" Padding="12,5" Visibility="Collapsed">
+                <Border x:Name="DownloadProgressBarPanel" Grid.Row="1" Background="#0D192E" BorderBrush="#1E3A5F" BorderThickness="0,0,0,1" Padding="12,6" Visibility="Collapsed">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="220"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="TxtDownloadProgress" Grid.Column="0" FontSize="11.5" Foreground="#38BDF8" VerticalAlignment="Center"/>
-                        <ProgressBar x:Name="PrgDownload" Grid.Column="1" Height="10" Minimum="0" Maximum="100" Value="0" Background="#1E293B" Foreground="#10B981" BorderThickness="0"/>
+                        <ProgressBar x:Name="PrgDownload" Grid.Column="1" Height="8" Minimum="0" Maximum="100" Value="0" Background="#1E293B" Foreground="#10B981" BorderThickness="0"/>
                     </Grid>
                 </Border>
 
@@ -367,7 +608,7 @@
                              BorderThickness="0"
                              FontFamily="Consolas"
                              FontSize="11"
-                             Padding="10,5"
+                             Padding="10,6"
                              VerticalScrollBarVisibility="Auto"
                              HorizontalScrollBarVisibility="Auto">
                     <FlowDocument x:Name="ConsoleDoc" PageWidth="2000" LineHeight="15"/>
