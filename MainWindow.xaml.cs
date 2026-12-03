@@ -73,7 +73,7 @@ public partial class MainWindow : Window
             if (EnvironmentDetector.TryResolveSicaProject(exeDir, out var localWs, out _))
                 _config.WorkspaceRoot = localWs;
 
-            Log("INFO", $"SICA Launcher v2.3 iniciado em: {exeDir}");
+            Log("INFO", $"SICA Launcher v2.4 iniciado em: {exeDir}");
             await RescanAsync();
             _liveTimer.Start();
 
@@ -212,8 +212,8 @@ public partial class MainWindow : Window
 
             bool panelInstalled = VsCodeBridgeInstaller.IsInstalled();
             bool panelOutdated = VsCodeBridgeInstaller.HasOlderVersionInstalled();
-            TxtInstallPanel.Text = panelInstalled ? "Painel v2.3 OK" : (panelOutdated ? "Atualizar v2.3" : "Instalar Painel");
-            TxtBadgeVsCodePanel.Text = panelInstalled ? "v2.3 OK" : (panelOutdated ? "Atualizar → v2.3" : "v2.3");
+            TxtInstallPanel.Text = panelInstalled ? "Painel v2.4 OK" : (panelOutdated ? "Atualizar v2.4" : "Instalar Painel");
+            TxtBadgeVsCodePanel.Text = panelInstalled ? "v2.4 OK" : (panelOutdated ? "Atualizar → v2.4" : "v2.4");
 
             ApplyCard(AccentSetup, BadgeSetup, SummarySetup, DetailSetup, _report.WorkspaceSetupCheck);
 

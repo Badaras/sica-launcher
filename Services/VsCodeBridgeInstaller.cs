@@ -10,7 +10,7 @@ namespace SicaLauncher.Services;
 public static class VsCodeBridgeInstaller
 {
     public const string ExtensionId = "sica-launcher.bridge";
-    public const string ExtensionVersion = "2.3.0";
+    public const string ExtensionVersion = "2.4.0";
     public const string CommandFileName = ".sica-launcher-cmd.json";
     public const string AckFileName = ".sica-launcher-ack.json";
 

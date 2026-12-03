@@ -667,13 +667,16 @@ function getExplodedTargets(envInfo) {
   if (!fs.existsSync(war) || !fs.statSync(war).isDirectory()) return null;
 
   return {
+    app,
     war,
     ejb,
+    libDir: path.join(app, 'lib'),
     webappSrc: path.join(envInfo.sicaWebDir, 'SICA-web', 'src', 'main', 'webapp'),
     webResSrc: path.join(envInfo.sicaWebDir, 'SICA-web', 'src', 'main', 'resources'),
     ejbResSrc: path.join(envInfo.sicaWebDir, 'SICA-ejb', 'src', 'main', 'resources'),
     webClassesSrc: path.join(envInfo.sicaWebDir, 'SICA-web', 'target', 'classes'),
-    ejbClassesSrc: path.join(envInfo.sicaWebDir, 'SICA-ejb', 'target', 'classes')
+    ejbClassesSrc: path.join(envInfo.sicaWebDir, 'SICA-ejb', 'target', 'classes'),
+    commonsClassesSrc: path.join(envInfo.sicaWebDir, 'SICA-commons', 'target', 'classes')
   };
 }
 
@@ -708,19 +711,80 @@ function syncSingleSourceFile(filePath, envInfo) {
 
 function syncSingleClassFile(filePath, envInfo) {
   const t = getExplodedTargets(envInfo);
-  if (!t || !fs.existsSync(filePath)) return false;
+  if (!t || !fs.existsSync(filePath)) return { copied: false, isNew: false, isCommons: false, shortName: '' };
 
+  const shortName = path.basename(filePath, '.class');
+
+  if (isPathInside(filePath, t.commonsClassesSrc)) {
+    // SICA-commons fica dentro de lib/SICA-commons-*.jar -> exige Redeploy Rápido para remontar o JAR!
+    return { copied: false, isNew: false, isCommons: true, shortName };
+  }
   if (isPathInside(filePath, t.webClassesSrc)) {
     const rel = getRelativePreservingCase(t.webClassesSrc, filePath);
-    copyFileWithRetry(filePath, path.join(t.war, 'WEB-INF', 'classes', rel));
-    return true;
+    const dest = path.join(t.war, 'WEB-INF', 'classes', rel);
+    const isNew = !fs.existsSync(dest);
+    copyFileWithRetry(filePath, dest);
+    return { copied: true, isNew, isCommons: false, shortName };
   }
   if (isPathInside(filePath, t.ejbClassesSrc) && fs.existsSync(t.ejb)) {
     const rel = getRelativePreservingCase(t.ejbClassesSrc, filePath);
-    copyFileWithRetry(filePath, path.join(t.ejb, rel));
-    return true;
+    const dest = path.join(t.ejb, rel);
+    const isNew = !fs.existsSync(dest);
+    copyFileWithRetry(filePath, dest);
+    return { copied: true, isNew, isCommons: false, shortName };
   }
-  return false;
+  return { copied: false, isNew: false, isCommons: false, shortName: '' };
+}
+
+function getLatestMtimeMs(dirPath) {
+  let maxMs = 0;
+  if (!dirPath || !fs.existsSync(dirPath)) return 0;
+  const stack = [dirPath];
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    let entries;
+    try { entries = fs.readdirSync(cur, { withFileTypes: true }); } catch { continue; }
+    for (const e of entries) {
+      const full = path.join(cur, e.name);
+      if (e.isDirectory()) stack.push(full);
+      else {
+        try {
+          const ms = fs.statSync(full).mtimeMs;
+          if (ms > maxMs) maxMs = ms;
+        } catch {}
+      }
+    }
+  }
+  return maxMs;
+}
+
+function isCommonsJarOutdated(envInfo) {
+  const t = getExplodedTargets(envInfo);
+  if (!t || !fs.existsSync(t.libDir) || !fs.existsSync(t.commonsClassesSrc)) return false;
+  try {
+    const jarName = fs.readdirSync(t.libDir).find((n) => /^SICA-commons-\d.*\.jar$/i.test(n));
+    if (!jarName) return false;
+    const jarMtime = fs.statSync(path.join(t.libDir, jarName)).mtimeMs;
+    const latestClass = getLatestMtimeMs(t.commonsClassesSrc);
+    return latestClass > jarMtime + 1500;
+  } catch {
+    return false;
+  }
+}
+
+function syncCommonsBeforeStart(envInfo) {
+  return new Promise((resolve) => {
+    const script = path.join(envInfo.wsRoot, '.vscode', 'scripts', 'sica-deploy.ps1');
+    if (!fs.existsSync(script) || !envInfo.wildFlyPath || !envInfo.sicaWebDir) {
+      resolve(false);
+      return;
+    }
+    const depDir = path.join(envInfo.wildFlyPath, 'standalone', 'deployments');
+    const cmd = `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${script}" -Modo Redeploy -SemAguardar -SicaWebDir "${envInfo.sicaWebDir}" -Deployments "${depDir}"`;
+    exec(cmd, { cwd: envInfo.wsRoot, windowsHide: true, timeout: 60000 }, (err) => {
+      resolve(!err);
+    });
+  });
 }
 
 // ==================== WEBVIEW SIDEBAR PROVIDER ====================
@@ -732,6 +796,8 @@ class SicaPanelProvider {
     this.onStateUpdated = onStateUpdated;
     this.autoSyncEnabled = true;
     this.lastSyncInfo = '';
+    this.needsRedeployReason = '';
+    this.lastRedeployPromptAt = 0;
   }
 
   resolveWebviewView(webviewView) {
@@ -767,9 +833,12 @@ class SicaPanelProvider {
     const wildFlyRunning = mgmtRunning || httpRunning;
     const profiles = loadProfiles();
 
+    const commonsOutdated = isCommonsJarOutdated(env);
+    const redeployReason = this.needsRedeployReason || (commonsOutdated ? 'SICA-commons.jar desatualizado' : '');
+
     const state = {
       type: 'state',
-      version: '2.3',
+      version: '2.4',
       wsRoot: env.wsRoot,
       sicaWebDir: env.sicaWebDir,
       wildFlyPath: env.wildFlyPath,
@@ -786,6 +855,7 @@ class SicaPanelProvider {
       autoSyncEnabled: this.autoSyncEnabled,
       syncReady: !!getExplodedTargets(env),
       lastSyncInfo: this.lastSyncInfo,
+      needsRedeployReason: redeployReason,
       profiles
     };
 
@@ -927,6 +997,12 @@ class SicaPanelProvider {
           }
           return;
         }
+        // Antes de subir o WildFly parado, se SICA-commons estiver desatualizado, remonta o JAR automaticamente!
+        if (isCommonsJarOutdated(env)) {
+          this.postToast('info', 'SICA-commons alterado — atualizando lib\\SICA-commons.jar antes de subir...');
+          await syncCommonsBeforeStart(env);
+          this.needsRedeployReason = '';
+        }
         if (env.folder) {
           // Usa "SICA: desenvolver" se existir no launch.json (sobe WildFly + auto-sync + debug), senão usa "WildFly: iniciar + debug (8787)"
           let cfgName = 'WildFly: iniciar + debug (8787)';
@@ -953,6 +1029,11 @@ class SicaPanelProvider {
       }
 
       case 'startWildFlyOnly': {
+        if (isCommonsJarOutdated(env)) {
+          this.postToast('info', 'SICA-commons alterado — atualizando lib\\SICA-commons.jar antes de subir...');
+          await syncCommonsBeforeStart(env);
+          this.needsRedeployReason = '';
+        }
         startWildFlyInTerminal(env);
         this.postToast('info', 'WildFly iniciando no terminal integrado (--debug 8787)...');
         break;
@@ -961,6 +1042,11 @@ class SicaPanelProvider {
       case 'restartWildFly': {
         this.postToast('info', 'Reiniciando WildFly com debug 8787...');
         await stopWildFlyGracefully(env);
+        if (isCommonsJarOutdated(env)) {
+          this.postToast('info', 'Atualizando lib\\SICA-commons.jar antes de subir...');
+          await syncCommonsBeforeStart(env);
+          this.needsRedeployReason = '';
+        }
         startWildFlyInTerminal(env);
         this.postToast('ok', 'WildFly reiniciando no terminal integrado!');
         await this.pushState();
@@ -1070,10 +1156,12 @@ class SicaPanelProvider {
         break;
 
       case 'deployExploded':
+        this.needsRedeployReason = '';
         await runTaskReliable(env, 'SICA: deploy (exploded)', () => this.runDeployScript(env, 'Completo'));
         break;
 
       case 'buildAndDeploy':
+        this.needsRedeployReason = '';
         await runTaskReliable(env, 'SICA: build + deploy', () => {
           const mvnExe = env.mavenPath && fs.existsSync(path.join(env.mavenPath, 'bin', 'mvn.cmd'))
             ? `"${path.join(env.mavenPath, 'bin', 'mvn.cmd')}"`
@@ -1099,7 +1187,9 @@ class SicaPanelProvider {
         break;
 
       case 'redeployRapido':
+        this.needsRedeployReason = '';
         await runTaskReliable(env, 'SICA: redeploy rápido (sem Maven)', () => this.runDeployScript(env, 'Redeploy'));
+        await this.pushState();
         break;
 
       case 'autoSync': {
@@ -1292,7 +1382,7 @@ function activate(context) {
   });
   context.subscriptions.push(saveListener);
 
-  // 2) Observa classes .class recompiladas pelo ECJ do VS Code (SICA-web / SICA-ejb) com debounce
+  // 2) Observa classes .class recompiladas pelo ECJ do VS Code (SICA-web / SICA-ejb / SICA-commons) com debounce
   const pendingClasses = new Set();
   let classDebounce = null;
   const flushPendingClasses = () => {
@@ -1309,11 +1399,18 @@ function activate(context) {
     try {
       const env = resolveEnv();
       let copied = 0;
+      const newClasses = [];
+      const commonsClasses = [];
+
       for (const f of batch) {
         try {
-          if (syncSingleClassFile(f, env)) copied++;
+          const res = syncSingleClassFile(f, env);
+          if (res.copied) copied++;
+          if (res.isNew && res.shortName) newClasses.push(res.shortName);
+          if (res.isCommons && res.shortName) commonsClasses.push(res.shortName);
         } catch {}
       }
+
       if (copied > 0) {
         provider.lastSyncInfo = `${copied} classe(s) (${formatNowTime()})`;
         vscode.window.setStatusBarMessage(`$(check) SICA Sync: ${copied} classe(s) atualizada(s) no deploy`, 3500);
@@ -1322,6 +1419,30 @@ function activate(context) {
           file: `${copied} classe(s)`,
           info: provider.lastSyncInfo
         });
+      }
+
+      if (commonsClasses.length > 0 || newClasses.length > 0) {
+        const reason = commonsClasses.length > 0
+          ? `SICA-commons alterado (${commonsClasses.slice(0, 2).join(', ')})`
+          : `Classe nova (${newClasses.slice(0, 2).join(', ')})`;
+        provider.needsRedeployReason = reason;
+        provider.pushState();
+
+        // Oferece 1-clique para Redeploy Rápido (sem spamar: no máximo 1 aviso a cada 20s)
+        const now = Date.now();
+        if (now - provider.lastRedeployPromptAt > 20000) {
+          provider.lastRedeployPromptAt = now;
+          vscode.window
+            .showInformationMessage(
+              `SICA: ${reason} — faça "Redeploy Rápido" (sem Maven) para o WildFly carregar a classe/JAR.`,
+              'Redeploy Rápido agora'
+            )
+            .then((choice) => {
+              if (choice === 'Redeploy Rápido agora') {
+                provider.handleMessage({ type: 'redeployRapido' });
+              }
+            });
+        }
       }
     } catch {}
   };
@@ -1333,7 +1454,7 @@ function activate(context) {
     classDebounce = setTimeout(flushPendingClasses, 500);
   };
 
-  const classWatcher = vscode.workspace.createFileSystemWatcher('**/SICA-{web,ejb}/target/classes/**/*.class');
+  const classWatcher = vscode.workspace.createFileSystemWatcher('**/SICA-{web,ejb,commons}/target/classes/**/*.class');
   classWatcher.onDidChange(queueClassFile);
   classWatcher.onDidCreate(queueClassFile);
   context.subscriptions.push(classWatcher);

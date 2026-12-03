@@ -696,7 +696,21 @@ switch ($Modo) {
         Redeploy-Marcador
     }
     'Sync'     { Sincronizar; Escrever 'Sincronizado. XHTML/JS/CSS valem no próximo request (F5 no navegador).' 'Green' }
-    'Redeploy' { Exigir-Exploded; Sobrepor-ClassesVSCode; Sincronizar; Redeploy-Marcador }
+    'Redeploy' {
+        Exigir-Exploded
+        # Se o WildFly estiver rodando com a app publicada, faz undeploy ANTES de remontar lib\SICA-commons-*.jar
+        # (no Windows, o WildFly mantém lock no JAR enquanto a app está publicada).
+        if ((Test-ServidorAtivo) -and (Test-Path "$App.deployed")) {
+            Escrever 'Desinstalando SICA-ear.ear antes de atualizar SICA-commons.jar...' 'Cyan'
+            Remove-Item "$App.deployed" -Force -ErrorAction SilentlyContinue
+            $lim = (Get-Date).AddSeconds(60)
+            while (-not (Test-Path "$App.undeployed") -and (Get-Date) -lt $lim) { Start-Sleep -Milliseconds 300 }
+            Start-Sleep -Milliseconds 400
+        }
+        Sobrepor-ClassesVSCode
+        Sincronizar
+        Redeploy-Marcador
+    }
     'Iniciar' {
         if (Test-ServidorAtivo) {
             Escrever "SICA-INICIO-OK: WildFly já em execução (porta $ManagementPort); anexando debugger." 'Green'
@@ -706,6 +720,20 @@ switch ($Modo) {
         if (-not (Test-Path $War -PathType Container)) {
             & $PSCommandPath -Modo Completo -SicaWebDir $SicaWeb -Deployments $Deployments -HttpPort $HttpPort -ManagementPort $ManagementPort
         } else {
+            # Se SICA-commons\target\classes estiver mais novo que o JAR publicado, remonta automaticamente antes de subir!
+            $commonsClasses = Join-Path $SicaWeb 'SICA-commons\target\classes'
+            $jarCommons = Get-ChildItem (Join-Path $App 'lib') -Filter 'SICA-commons-*.jar' -ErrorAction SilentlyContinue |
+                          Where-Object { $_.Name -match '^SICA-commons-\d' } | Select-Object -First 1
+            $precisaCommons = $false
+            if ($jarCommons -and (Test-Path $commonsClasses)) {
+                $maisNovo = Get-ChildItem $commonsClasses -Recurse -File -ErrorAction SilentlyContinue |
+                            Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+                if ($maisNovo -and $maisNovo.LastWriteTimeUtc -gt $jarCommons.LastWriteTimeUtc) { $precisaCommons = $true }
+            }
+            if ($precisaCommons) {
+                Escrever 'SICA-commons desatualizado detectado — remontando lib\SICA-commons-*.jar antes de iniciar...' 'Cyan'
+                Sobrepor-ClassesVSCode
+            }
             Sincronizar
             foreach ($m in '.failed', '.undeployed', '.skipdeploy') { Remove-Item "$App$m" -Force -ErrorAction SilentlyContinue }
             if (-not (Test-Path "$App.deployed")) { Set-Content -Path "$App.dodeploy" -Value $NomeApp -Encoding ASCII }

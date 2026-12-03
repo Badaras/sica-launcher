@@ -319,7 +319,7 @@
       <span class="card-title">
         <svg class="ic ic-sm" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
         WildFly 18 &amp; Debug
-        <span id="txtPanelVer" style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:5px;background:rgba(99,102,241,0.22);border:1px solid rgba(129,140,248,0.45);color:#c7d2fe;text-transform:none;letter-spacing:0;">v2.3</span>
+        <span id="txtPanelVer" style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:5px;background:rgba(99,102,241,0.22);border:1px solid rgba(129,140,248,0.45);color:#c7d2fe;text-transform:none;letter-spacing:0;">v2.4</span>
       </span>
       <button class="mini" onclick="send('refresh')" title="Atualizar status">
         <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
@@ -337,6 +337,7 @@
 
     <div id="deployLine" class="deploy-line">Deploy: —</div>
     <div id="syncLine" class="deploy-line ok" style="margin-top:-6px;margin-bottom:8px;">Auto-Sync ao salvar: ATIVO</div>
+    <div id="redeployBanner" class="warn-banner" style="margin-bottom:8px;cursor:pointer;" onclick="send('redeployRapido')" title="Clique para executar Redeploy Rápido (atualiza SICA-commons.jar e classes novas sem Maven)"></div>
 
     <!-- Botão principal adaptativo -->
     <div id="ctaStopped" class="grid-2" style="margin-bottom:6px;">
@@ -527,7 +528,7 @@
         <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
         <span class="lbl">Deploy Exploded</span>
       </button>
-      <button onclick="send('redeployRapido')">
+      <button id="btnRedeployRapido" onclick="send('redeployRapido')" title="Atualiza SICA-commons.jar, classes novas, Beans/DAOs e republica sem Maven">
         <svg class="ic ic-sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
         <span class="lbl">Redeploy Rápido</span>
       </button>
@@ -782,6 +783,23 @@
         txtSync.textContent = syncOn ? 'Sync Salvar: ON' : 'Sync Salvar: OFF';
         btnSync.style.borderColor = syncOn ? 'rgba(16,185,129,0.5)' : '';
         btnSync.style.color = syncOn ? '#6ee7b7' : '';
+      }
+
+      const redBanner = document.getElementById('redeployBanner');
+      const btnRed = document.getElementById('btnRedeployRapido');
+      if (msg.needsRedeployReason) {
+        redBanner.style.display = 'block';
+        redBanner.textContent = '⚠ ' + msg.needsRedeployReason + ' — clique aqui para Redeploy Rápido (sem Maven)';
+        if (btnRed) {
+          btnRed.style.borderColor = 'rgba(245,158,11,0.75)';
+          btnRed.style.color = '#fcd34d';
+        }
+      } else {
+        redBanner.style.display = 'none';
+        if (btnRed) {
+          btnRed.style.borderColor = '';
+          btnRed.style.color = '';
+        }
       }
 
       const dbName = msg.currentDb?.DatabaseName || (msg.hasSicaDS ? 'SicaDS' : 'Não configurado');
