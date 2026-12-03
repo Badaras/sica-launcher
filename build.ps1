@@ -23,3 +23,5 @@ $exe = Get-Item ".\publish\SicaLauncher.exe"
 $mb = [math]::Round($exe.Length / 1MB, 2)
 Write-Host ""
 Write-Host "Pronto! Gerado em: $($exe.FullName) ($mb MB)" -ForegroundColor Green
+
+& (Join-Path $PSScriptRoot "build-vsix.ps1")

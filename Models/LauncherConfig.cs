@@ -17,6 +17,7 @@ public class LauncherConfig
     public string MavenPath { get; set; } = "";
     public string WildFlyPath { get; set; } = "";
     public string VsCodePath { get; set; } = "";
+    public bool RunWildFlyInVsCodeTerminal { get; set; } = true;
 
     private static string ConfigDir => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -82,6 +83,9 @@ public class EnvironmentReport
     public int ManagementPort { get; set; } = 9990;
     public int DebugPort { get; set; } = 8787;
     public bool HasSicaDS { get; set; }
+    public string CurrentDbName { get; set; } = "";
+    public string CurrentDbHost { get; set; } = "";
+    public string CurrentDbUrl { get; set; } = "";
     public string AmbienteProp { get; set; } = "";
     public bool HasIgnorarTarefasPeriodicas { get; set; }
     public List<string> ActiveGerenciarFlags { get; set; } = new();

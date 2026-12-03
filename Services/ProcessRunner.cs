@@ -122,6 +122,8 @@ public class ProcessRunner
             if (rc != 0) log("WARN", $"Instalação de redhat.vscode-xml retornou código {rc}.");
         }
 
+        await VsCodeBridgeInstaller.EnsureInstalledAsync(r.VsCodeCmdPath, this, log, ct);
+
         log("OK", "Extensões do VS Code verificadas/atualizadas.");
         return true;
     }
@@ -166,7 +168,12 @@ public class ProcessRunner
         return rc == 0;
     }
 
-    public async Task<bool> StartWildFlyAsync(EnvironmentReport r, bool waitForDeploy, Action<string, string> log, CancellationToken ct)
+    public async Task<bool> StartWildFlyAsync(
+        EnvironmentReport r,
+        bool waitForDeploy,
+        bool openInVsCodeTerminal,
+        Action<string, string> log,
+        CancellationToken ct)
     {
         EnvironmentDetector.RefreshLiveStatus(r);
         if (r.IsWildFlyRunning)
@@ -175,24 +182,39 @@ public class ProcessRunner
             return true;
         }
 
-        var standaloneBat = Path.Combine(r.WildFlyPath, "bin", "standalone.bat");
-        var binDir = Path.Combine(r.WildFlyPath, "bin");
+        var envVars = BuildWildFlyEnv(r);
+        bool startedInVsCode = false;
 
-        // Lança WildFly desacoplado (sobrevive mesmo se o SicaLauncher for fechado) com JAVA_HOME/JAVA_OPTS exatos
-        var cmdArgs = $"/d /c start \"WildFly 18 SICA (Debug {r.DebugPort})\" /MIN cmd.exe /d /c \"\"{standaloneBat}\" --debug {r.DebugPort}\"";
-        var psi = new ProcessStartInfo
+        if (openInVsCodeTerminal && !string.IsNullOrWhiteSpace(r.VsCodeCmdPath) && File.Exists(r.VsCodeCmdPath))
         {
-            FileName = "cmd.exe",
-            Arguments = cmdArgs,
-            WorkingDirectory = binDir,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        foreach (var kv in BuildWildFlyEnv(r))
-            psi.Environment[kv.Key] = kv.Value;
+            startedInVsCode = await VsCodeBridgeInstaller.TriggerStartWildFlyInVsCodeAsync(r, envVars, this, log, ct);
+        }
 
-        Process.Start(psi);
-        log("INFO", $"WildFly iniciado em janela minimizada (--debug {r.DebugPort}). Aguardando inicialização...");
+        if (!startedInVsCode)
+        {
+            var standaloneBat = Path.Combine(r.WildFlyPath, "bin", "standalone.bat");
+            var binDir = Path.Combine(r.WildFlyPath, "bin");
+
+            // Fallback: lança WildFly desacoplado em janela cmd minimizada
+            var cmdArgs = $"/d /c start \"WildFly 18 SICA (Debug {r.DebugPort})\" /MIN cmd.exe /d /c \"\"{standaloneBat}\" --debug {r.DebugPort}\"";
+            var psi = new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = cmdArgs,
+                WorkingDirectory = binDir,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            foreach (var kv in envVars)
+                psi.Environment[kv.Key] = kv.Value;
+
+            Process.Start(psi);
+            log("INFO", $"WildFly iniciado em janela cmd minimizada (--debug {r.DebugPort}). Aguardando inicialização...");
+        }
+        else
+        {
+            log("INFO", $"Aguardando inicialização do WildFly no terminal do VS Code (--debug {r.DebugPort})...");
+        }
 
         var startTime = DateTime.Now;
         var maxWait = TimeSpan.FromSeconds(waitForDeploy ? 210 : 90);
@@ -306,6 +328,104 @@ public class ProcessRunner
         bool ok = rc == 0 && output.ToString().Contains("\"success\"");
         log(ok ? "OK" : "ERR", ok ? "Conexão SicaDS validada com sucesso!" : "Falha no teste de conexão SicaDS.");
         return ok;
+    }
+
+    public async Task<bool> ApplySicaDSViaCliAndReloadAsync(
+        EnvironmentReport r,
+        SicaDsSettings s,
+        Action<string, string> log,
+        CancellationToken ct)
+    {
+        var cli = Path.Combine(r.WildFlyPath, "bin", "jboss-cli.bat");
+        var connUrl = string.IsNullOrWhiteSpace(s.ConnectionUrl) ? s.BuildConnectionUrl() : s.ConnectionUrl.Trim();
+        var drv = string.IsNullOrWhiteSpace(s.DriverName) ? "sqlserver" : s.DriverName.Trim();
+
+        static string EscCli(string v) => v.Replace("\\", "\\\\").Replace("\"", "\\\"");
+
+        // Usa arquivo temporário (apagado imediatamente no finally) para não expor senha em argumentos de processo
+        var tmpCli = Path.Combine(Path.GetTempPath(), $"sica-ds-{Guid.NewGuid():N}.cli");
+        try
+        {
+            var sb = new StringBuilder();
+            if (r.HasSicaDS)
+            {
+                sb.AppendLine("batch");
+                sb.AppendLine($"/subsystem=datasources/data-source=SicaDS:write-attribute(name=connection-url,value=\"{EscCli(connUrl)}\")");
+                sb.AppendLine($"/subsystem=datasources/data-source=SicaDS:write-attribute(name=user-name,value=\"{EscCli(s.UserName.Trim())}\")");
+                sb.AppendLine($"/subsystem=datasources/data-source=SicaDS:write-attribute(name=password,value=\"{EscCli(s.Password)}\")");
+                sb.AppendLine($"/subsystem=datasources/data-source=SicaDS:write-attribute(name=min-pool-size,value={s.MinPoolSize})");
+                sb.AppendLine($"/subsystem=datasources/data-source=SicaDS:write-attribute(name=max-pool-size,value={s.MaxPoolSize})");
+                sb.AppendLine($"/subsystem=datasources/data-source=SicaDS:write-attribute(name=pool-prefill,value={(s.Prefill ? "true" : "false")})");
+                sb.AppendLine("run-batch");
+            }
+            else
+            {
+                sb.AppendLine($"/subsystem=datasources/data-source=SicaDS:add(jndi-name=\"java:/SicaDS\",driver-name=\"{EscCli(drv)}\",jta=true,use-ccm=false,connection-url=\"{EscCli(connUrl)}\",user-name=\"{EscCli(s.UserName.Trim())}\",password=\"{EscCli(s.Password)}\",min-pool-size={s.MinPoolSize},max-pool-size={s.MaxPoolSize},pool-prefill={(s.Prefill ? "true" : "false")},validate-on-match=true,check-valid-connection-sql=\"SELECT 1\")");
+            }
+            sb.AppendLine(":reload");
+
+            await File.WriteAllTextAsync(tmpCli, sb.ToString(), new UTF8Encoding(false), ct);
+            log("INFO", $"Aplicando SicaDS via CLI (URL={connUrl}, user={s.UserName.Trim()}) e recarregando WildFly...");
+
+            var rc = await RunCommandAsync(
+                "cmd.exe",
+                $"/d /c \"\"{cli}\" --connect --controller=localhost:{r.ManagementPort} --file=\"{tmpCli}\"\"",
+                Path.Combine(r.WildFlyPath, "bin"),
+                BuildWildFlyEnv(r),
+                log,
+                ct);
+
+            if (rc == 0)
+            {
+                log("OK", "SicaDS atualizado no standalone.xml e WildFly recarregado com sucesso!");
+                return true;
+            }
+            log("ERR", $"Falha ao aplicar SicaDS via CLI (exit {rc}).");
+            return false;
+        }
+        finally
+        {
+            try { if (File.Exists(tmpCli)) File.Delete(tmpCli); } catch { }
+        }
+    }
+
+    public async Task<bool> SwitchDatabaseAndRestartAsync(
+        EnvironmentReport r,
+        SicaDsSettings newSettings,
+        string? profileName,
+        bool openInVsCodeTerminal,
+        Action<string, string> log,
+        CancellationToken ct)
+    {
+        var label = string.IsNullOrWhiteSpace(profileName) ? newSettings.DatabaseName : $"{profileName} ({newSettings.DatabaseName})";
+        log("INFO", $"=== TROCANDO BANCO PARA: {label} ===");
+
+        // 1. Se WildFly estiver rodando, para primeiro de forma limpa
+        EnvironmentDetector.RefreshLiveStatus(r);
+        if (r.IsWildFlyRunning)
+        {
+            log("INFO", "Passo 1/3: Parando WildFly atual...");
+            var stopped = await StopWildFlyAsync(r, log, ct);
+            if (!stopped)
+            {
+                log("ERR", "Não foi possível parar o WildFly antes de trocar o banco.");
+                return false;
+            }
+            // Pequena folga para liberar arquivo standalone.xml
+            await Task.Delay(800, ct);
+        }
+        else
+        {
+            log("INFO", "Passo 1/3: WildFly já estava parado.");
+        }
+
+        // 2. Grava novo SicaDS no standalone.xml
+        log("INFO", $"Passo 2/3: Gravando datasource SicaDS ({newSettings.DatabaseName}) no standalone.xml...");
+        OfficialDownloader.ConfigureSicaDS(r.WildFlyPath, newSettings, log);
+
+        // 3. Sobe o WildFly novamente já apontando para o banco certo
+        log("INFO", "Passo 3/3: Subindo WildFly novamente com o novo banco...");
+        return await StartWildFlyAsync(r, waitForDeploy: true, openInVsCodeTerminal, log, ct);
     }
 
     public async Task<bool> CleanServerAsync(EnvironmentReport r, Action<string, string> log, CancellationToken ct)

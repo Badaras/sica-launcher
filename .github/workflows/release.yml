@@ -21,18 +21,24 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Publish single-file SicaLauncher.exe
-        run: dotnet publish -c Release -r win-x64 --self-contained true -o publish
+      - name: Publish single-file SicaLauncher.exe & VSIX
+        run: |
+          dotnet publish -c Release -r win-x64 --self-contained true -o publish
+          pwsh -File build-vsix.ps1
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: SicaLauncher-win-x64
-          path: publish/SicaLauncher.exe
+          path: |
+            publish/SicaLauncher.exe
+            publish/sica-vscode-panel.vsix
 
       - name: Create GitHub Release (on tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: publish/SicaLauncher.exe
+          files: |
+            publish/SicaLauncher.exe
+            publish/sica-vscode-panel.vsix
           generate_release_notes: true

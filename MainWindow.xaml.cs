@@ -9,6 +9,8 @@ using SicaLauncher.Models;
 using SicaLauncher.Services;
 using Brush = System.Windows.Media.Brush;
 using Color = System.Windows.Media.Color;
+using ContextMenu = System.Windows.Controls.ContextMenu;
+using MenuItem = System.Windows.Controls.MenuItem;
 using MessageBox = System.Windows.MessageBox;
 
 namespace SicaLauncher;
@@ -23,7 +25,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _activeCts;
     private CancellationTokenSource? _tailCts;
     private bool _isBusy;
-    private bool _suppressPathEvents;
+    private bool _suppressPathEvents = true;
     private bool _promptedMissingOnStartup;
 
     private static readonly Brush BrushOk = new SolidColorBrush(Color.FromRgb(16, 185, 129));
@@ -44,6 +46,10 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             _config = LauncherConfig.Load();
+            _suppressPathEvents = true;
+            ChkVsCodeTerminal.IsChecked = _config.RunWildFlyInVsCodeTerminal;
+            _suppressPathEvents = false;
+
             var exeDir = AppContext.BaseDirectory.TrimEnd('\\', '/');
             if (EnvironmentDetector.TryResolveSicaProject(exeDir, out var localWs, out _))
                 _config.WorkspaceRoot = localWs;
@@ -158,12 +164,19 @@ public partial class MainWindow : Window
             TxtWildFlyPath.Text = _report.WildFlyPath;
             ApplyCard(CardWildFly, IconWildFly, SummaryWildFly, DetailWildFly, _report.WildFlyCheck);
             BtnDownloadWildFly.Visibility = _report.WildFlyCheck.Level == CheckLevel.Error ? Visibility.Visible : Visibility.Collapsed;
-            BtnConfigSicaDS.Visibility = (!string.IsNullOrWhiteSpace(_report.WildFlyPath) && !_report.HasSicaDS)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            BtnConfigSicaDS.Visibility = !string.IsNullOrWhiteSpace(_report.WildFlyPath) ? Visibility.Visible : Visibility.Collapsed;
+            BtnConfigSicaDS.BorderBrush = _report.HasSicaDS ? new SolidColorBrush(Color.FromRgb(129, 140, 248)) : BrushWarn;
+            BtnConfigSicaDS.Content = _report.HasSicaDS ? "🗄 Trocar / Editar Banco" : "⚙ Configurar SicaDS";
+
+            BtnDbPill.Content = string.IsNullOrWhiteSpace(_report.CurrentDbName)
+                ? (_report.HasSicaDS ? "🗄 SicaDS OK ▾" : "🗄 Banco: Pendente ▾")
+                : $"🗄 {_report.CurrentDbName} ▾";
+            BtnDbPill.Visibility = !string.IsNullOrWhiteSpace(_report.WildFlyPath) ? Visibility.Visible : Visibility.Collapsed;
 
             ApplyCard(CardVsCode, IconVsCode, SummaryVsCode, DetailVsCode, _report.VsCodeCheck);
             BtnDownloadVsCode.Visibility = string.IsNullOrWhiteSpace(_report.VsCodeCmdPath) ? Visibility.Visible : Visibility.Collapsed;
+            BtnInstallPanel.Visibility = !string.IsNullOrWhiteSpace(_report.VsCodeCmdPath) ? Visibility.Visible : Visibility.Collapsed;
+            BtnInstallPanel.Content = VsCodeBridgeInstaller.IsInstalled() ? "🧩 Painel VS Code ✔" : "🧩 Instalar Painel VS Code";
 
             ApplyCard(CardSetup, IconSetup, null, DetailSetup, _report.WorkspaceSetupCheck);
 
@@ -273,8 +286,11 @@ public partial class MainWindow : Window
         BtnMetamodelo.IsEnabled = !_isBusy && ready;
 
         BtnOpenVsCode.IsEnabled = !string.IsNullOrWhiteSpace(_report.WorkspaceRoot) && !string.IsNullOrWhiteSpace(_report.VsCodeCmdPath);
+        BtnInstallPanel.IsEnabled = !_isBusy && !string.IsNullOrWhiteSpace(_report.VsCodeCmdPath);
+        BtnExportToVsCode.IsEnabled = !_isBusy && !string.IsNullOrWhiteSpace(_report.VsCodeCmdPath);
         BtnOpenBrowser.IsEnabled = !string.IsNullOrWhiteSpace(_report.WildFlyPath);
         BtnOpenLogs.IsEnabled = !string.IsNullOrWhiteSpace(_report.WildFlyPath);
+        BtnDbPill.IsEnabled = !_isBusy && !string.IsNullOrWhiteSpace(_report.WildFlyPath);
     }
 
     private async Task RunManagedTaskAsync(string title, Func<CancellationToken, Task> action)
@@ -372,28 +388,113 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ChkVsCodeTerminal_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressPathEvents) return;
+        _config.RunWildFlyInVsCodeTerminal = ChkVsCodeTerminal.IsChecked == true;
+        _config.Save();
+    }
+
+    private async void BtnDbPill_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || string.IsNullOrWhiteSpace(_report.WildFlyPath)) return;
+
+        var profiles = DbProfileStore.LoadAll();
+        if (profiles.Count == 0)
+        {
+            await OpenSicaDsDialogAsync();
+            return;
+        }
+
+        var menu = new ContextMenu
+        {
+            Style = (Style)FindResource("DarkContextMenuStyle"),
+            PlacementTarget = BtnDbPill,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom
+        };
+
+        var itemStyle = (Style)FindResource("DarkMenuItemStyle");
+
+        foreach (var prof in profiles)
+        {
+            bool isCurrent =
+                !string.IsNullOrWhiteSpace(_report.CurrentDbUrl) &&
+                string.Equals(prof.Settings.ConnectionUrl, _report.CurrentDbUrl, StringComparison.OrdinalIgnoreCase);
+
+            var mi = new MenuItem
+            {
+                Style = itemStyle,
+                Header = isCurrent
+                    ? $"✔  {prof.Name}  ({prof.Settings.DatabaseName})  [ativo]"
+                    : $"🔄  {prof.Name}  ({prof.Settings.DatabaseName})",
+                FontWeight = isCurrent ? FontWeights.Bold : FontWeights.Normal,
+                Foreground = isCurrent ? BrushOk : BrushRaw
+            };
+
+            var captured = prof;
+            mi.Click += async (_, _) =>
+            {
+                await RunManagedTaskAsync($"Trocando banco para {captured.Name}...", async ct =>
+                {
+                    await _runner.SwitchDatabaseAndRestartAsync(
+                        _report,
+                        captured.Settings,
+                        captured.Name,
+                        _config.RunWildFlyInVsCodeTerminal,
+                        Log,
+                        ct);
+                });
+            };
+            menu.Items.Add(mi);
+        }
+
+        menu.Items.Add(new Separator { Background = new SolidColorBrush(Color.FromRgb(51, 65, 85)), Margin = new Thickness(6, 4, 6, 4) });
+
+        var manageItem = new MenuItem
+        {
+            Style = itemStyle,
+            Header = "⚙  Gerenciar / Editar Perfis...",
+            Foreground = BrushInfo
+        };
+        manageItem.Click += async (_, _) => await OpenSicaDsDialogAsync();
+        menu.Items.Add(manageItem);
+
+        menu.IsOpen = true;
+    }
+
     private async Task OpenSicaDsDialogAsync()
     {
         if (string.IsNullOrWhiteSpace(_report.WildFlyPath)) return;
-        var dlg = new SicaDsDialog { Owner = this };
+        EnvironmentDetector.RefreshLiveStatus(_report);
+
+        var dlg = new SicaDsDialog(_report.WildFlyPath, _report.IsWildFlyRunning) { Owner = this };
         if (dlg.ShowDialog() != true) return;
 
-        try
+        var settings = dlg.ResultSettings;
+        if (_report.IsWildFlyRunning)
         {
-            OfficialDownloader.ConfigureSicaDS(
-                _report.WildFlyPath,
-                dlg.Host,
-                dlg.Port,
-                dlg.Database,
-                dlg.DbUser,
-                dlg.DbPassword,
-                dlg.EncryptTrustCert,
-                Log);
-            await RescanAsync();
+            await RunManagedTaskAsync("Parando WildFly, gravando SicaDS e reiniciando...", async ct =>
+            {
+                await _runner.SwitchDatabaseAndRestartAsync(
+                    _report,
+                    settings,
+                    null,
+                    _config.RunWildFlyInVsCodeTerminal,
+                    Log,
+                    ct);
+            });
         }
-        catch (Exception ex)
+        else
         {
-            Log("ERR", $"Falha ao gravar SicaDS: {ex.Message}");
+            try
+            {
+                OfficialDownloader.ConfigureSicaDS(_report.WildFlyPath, settings, Log);
+                await RescanAsync();
+            }
+            catch (Exception ex)
+            {
+                Log("ERR", $"Falha ao gravar SicaDS: {ex.Message}");
+            }
         }
     }
 
@@ -424,6 +525,38 @@ public partial class MainWindow : Window
 
     private async void BtnDownloadVsCode_Click(object sender, RoutedEventArgs e)
         => await PromptAndDownloadToolsAsync(new List<OfficialToolInfo> { OfficialDownloader.VsCodeTool });
+
+    private async void BtnInstallPanel_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_report.VsCodeCmdPath))
+        {
+            MessageBox.Show("VS Code não encontrado nesta máquina.", "Importar para o VS Code", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        bool installed = false;
+        await RunManagedTaskAsync("Importando Painel SICA e botões para o VS Code...", async ct =>
+        {
+            installed = await VsCodeBridgeInstaller.EnsureInstalledAsync(_report.VsCodeCmdPath, _runner, Log, ct, forceReinstall: true);
+            if (installed)
+            {
+                if (!string.IsNullOrWhiteSpace(_report.WorkspaceRoot) && Directory.Exists(_report.WorkspaceRoot))
+                    ProcessRunner.OpenVsCode(_report, Log);
+                Log("OK", "Painel SICA importado para o VS Code! Se a janela já estava aberta, use Ctrl+Shift+P > Developer: Reload Window.");
+            }
+        });
+
+        if (installed)
+        {
+            MessageBox.Show(
+                "Painel SICA (botões + troca de banco SicaDS) importado para o VS Code com sucesso!\n\n" +
+                "• Clique no ícone SICA na barra lateral esquerda do VS Code.\n" +
+                "• Se o VS Code já estava aberto, aperte Ctrl+Shift+P → Developer: Reload Window para atualizar.",
+                "Importado para o VS Code",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+    }
 
     private async void BtnConfigSicaDS_Click(object sender, RoutedEventArgs e)
         => await OpenSicaDsDialogAsync();
@@ -516,10 +649,12 @@ public partial class MainWindow : Window
                     VsCodeConfigGenerator.EnsureIgnorarTarefasPeriodicasInXml(_report, Log);
             }
 
-            if (!string.IsNullOrWhiteSpace(_report.VsCodeCmdPath) &&
-                (!_report.HasJavaPack || !_report.HasRedhatJava || !_report.HasXmlExtension || _report.HasOracleJavaConflict))
+            if (!string.IsNullOrWhiteSpace(_report.VsCodeCmdPath))
             {
-                await _runner.FixVsCodeExtensionsAsync(_report, Log, ct);
+                if (!_report.HasJavaPack || !_report.HasRedhatJava || !_report.HasXmlExtension || _report.HasOracleJavaConflict)
+                    await _runner.FixVsCodeExtensionsAsync(_report, Log, ct);
+                else
+                    await VsCodeBridgeInstaller.EnsureInstalledAsync(_report.VsCodeCmdPath, _runner, Log, ct);
             }
 
             Log("OK", "=== CONFIGURAÇÃO AUTOMÁTICA CONCLUÍDA! ===");
@@ -564,14 +699,16 @@ public partial class MainWindow : Window
             if (!_report.IsWildFlyRunning)
             {
                 Log("INFO", "Passo 4/4: Subindo WildFly em modo debug (8787)...");
-                await _runner.StartWildFlyAsync(_report, waitForDeploy: true, Log, ct);
+                await _runner.StartWildFlyAsync(_report, waitForDeploy: true, _config.RunWildFlyInVsCodeTerminal, Log, ct);
             }
             else
             {
                 Log("OK", $"WildFly já está rodando em http://localhost:{_report.HttpPort}/");
+                if (!string.IsNullOrWhiteSpace(_report.VsCodeCmdPath))
+                    ProcessRunner.OpenVsCode(_report, Log);
             }
 
-            if (!string.IsNullOrWhiteSpace(_report.VsCodeCmdPath))
+            if (!_config.RunWildFlyInVsCodeTerminal && !string.IsNullOrWhiteSpace(_report.VsCodeCmdPath))
                 ProcessRunner.OpenVsCode(_report, Log);
 
             Log("OK", $"Pronto! SICA em http://localhost:{_report.HttpPort}/ • No VS Code aperte F5 (WildFly: anexar debug + auto-sync).");
@@ -579,7 +716,7 @@ public partial class MainWindow : Window
     }
 
     private async void BtnStartWildFly_Click(object sender, RoutedEventArgs e)
-        => await RunManagedTaskAsync("Iniciando WildFly 18...", ct => _runner.StartWildFlyAsync(_report, waitForDeploy: true, Log, ct));
+        => await RunManagedTaskAsync("Iniciando WildFly 18...", ct => _runner.StartWildFlyAsync(_report, waitForDeploy: true, _config.RunWildFlyInVsCodeTerminal, Log, ct));
 
     private async void BtnStopWildFly_Click(object sender, RoutedEventArgs e)
         => await RunManagedTaskAsync("Parando WildFly 18...", ct => _runner.StopWildFlyAsync(_report, Log, ct));

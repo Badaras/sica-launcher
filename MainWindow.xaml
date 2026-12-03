@@ -64,6 +64,22 @@
                         <Button.Content>HTTP :8080</Button.Content>
                     </Button>
 
+                    <Button x:Name="BtnDbPill" Click="BtnDbPill_Click" Cursor="Hand" Margin="3" ToolTip="Clique para trocar rapidamente de perfil de banco (para e reinicia o WildFly)">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Background="#1E293B" BorderBrush="#818CF8" BorderThickness="1" CornerRadius="14" Padding="10,4">
+                                    <TextBlock Text="{TemplateBinding Content}" FontSize="11.5" FontWeight="SemiBold" Foreground="#C7D2FE"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#312E81"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <Button.Content>🗄 Banco: — ▾</Button.Content>
+                    </Button>
+
                     <Border x:Name="PillDeploy" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="14" Padding="10,4" Margin="3">
                         <TextBlock x:Name="TxtDeployStatus" Text="Deploy: —" FontSize="11.5" Foreground="#94A3B8"/>
                     </Border>
@@ -168,7 +184,7 @@
                                             <TextBlock Text="WildFly 18" FontWeight="SemiBold" FontSize="12.5"/>
                                             <TextBlock x:Name="SummaryWildFly" Margin="7,0,0,0" FontSize="11.5" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
                                         </StackPanel>
-                                        <Button x:Name="BtnConfigSicaDS" HorizontalAlignment="Right" Content="⚙ Configurar SicaDS" Style="{StaticResource MiniButtonStyle}" Padding="7,2" FontSize="10.5" BorderBrush="#F59E0B" Foreground="#FCD34D" Visibility="Collapsed" Click="BtnConfigSicaDS_Click"/>
+                                        <Button x:Name="BtnConfigSicaDS" HorizontalAlignment="Right" Content="🗄 Banco (SicaDS)" Style="{StaticResource MiniButtonStyle}" Padding="8,2" FontSize="10.5" BorderBrush="#818CF8" Foreground="#C7D2FE" Visibility="Collapsed" Click="BtnConfigSicaDS_Click" ToolTip="Editar banco, string JDBC, usuário/senha e perfis salvos no standalone.xml"/>
                                     </Grid>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -199,7 +215,10 @@
                                         </StackPanel>
                                         <TextBlock x:Name="DetailVsCode" FontSize="11" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                    <Button x:Name="BtnDownloadVsCode" Grid.Column="1" Content="⬇ Baixar VS Code" Style="{StaticResource MiniButtonStyle}" BorderBrush="#38BDF8" Foreground="#38BDF8" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed" Click="BtnDownloadVsCode_Click"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <Button x:Name="BtnInstallPanel" Content="🧩 Instalar Painel VS Code" Style="{StaticResource MiniButtonStyle}" BorderBrush="#10B981" Foreground="#6EE7B7" Visibility="Collapsed" Click="BtnInstallPanel_Click" ToolTip="Instala/atualiza o Painel SICA fixo na barra lateral do VS Code (botões + troca de banco)"/>
+                                        <Button x:Name="BtnDownloadVsCode" Content="⬇ Baixar VS Code" Style="{StaticResource MiniButtonStyle}" BorderBrush="#38BDF8" Foreground="#38BDF8" Margin="5,0,0,0" Visibility="Collapsed" Click="BtnDownloadVsCode_Click"/>
+                                    </StackPanel>
                                 </Grid>
                             </Border>
 
@@ -250,30 +269,42 @@
                             <Button x:Name="BtnLaunchAll" Content="🚀  INICIAR SICA COMPLETO" Style="{StaticResource HeroPlayButtonStyle}" FontSize="13.5" Padding="12,11" Click="BtnLaunchAll_Click"/>
                             <TextBlock Text="Configura → Build (se sem EAR) → Deploy Exploded → WildFly Debug (8787) → VS Code"
                                        FontSize="10.5" Foreground="#A7F3D0" TextWrapping="Wrap" TextAlignment="Center" Margin="2,6,2,0"/>
+                            <CheckBox x:Name="ChkVsCodeTerminal" IsChecked="True" Foreground="#D1FAE5" FontSize="11"
+                                      HorizontalAlignment="Center" Margin="0,7,0,0"
+                                      Checked="ChkVsCodeTerminal_Changed" Unchecked="ChkVsCodeTerminal_Changed"
+                                      Content="Abrir terminal do WildFly dentro do VS Code"/>
                         </StackPanel>
                     </Border>
 
                     <!-- Action Buttons Grid -->
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                        <UniformGrid Columns="2" VerticalAlignment="Top">
-                            <Button x:Name="BtnStartWildFly" Content="▶ Iniciar WildFly" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnStartWildFly_Click"/>
-                            <Button x:Name="BtnStopWildFly" Content="⏹ Parar WildFly" Style="{StaticResource DangerButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnStopWildFly_Click"/>
+                        <StackPanel>
+                            <Button x:Name="BtnExportToVsCode" Content="🧩  Importar Painel e Botões para o VS Code"
+                                    Style="{StaticResource PrimaryIndigoButtonStyle}"
+                                    FontSize="12" Padding="10,9" Margin="0,0,0,9"
+                                    Click="BtnInstallPanel_Click"
+                                    ToolTip="Instala/atualiza o Painel SICA fixo na barra lateral do VS Code com todos os botões e troca de banco"/>
 
-                            <Button x:Name="BtnBuild" Content="🔨 Build Maven" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnBuild_Click"/>
-                            <Button x:Name="BtnDeploy" Content="📦 Deploy Exploded" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnDeploy_Click"/>
+                            <UniformGrid Columns="2" VerticalAlignment="Top">
+                                <Button x:Name="BtnStartWildFly" Content="▶ Iniciar WildFly" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnStartWildFly_Click"/>
+                                <Button x:Name="BtnStopWildFly" Content="⏹ Parar WildFly" Style="{StaticResource DangerButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnStopWildFly_Click"/>
 
-                            <Button x:Name="BtnRedeploy" Content="⚡ Redeploy Rápido" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnRedeploy_Click"/>
-                            <Button x:Name="BtnAutoSync" Content="🔄 Auto-Sync: OFF" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnAutoSync_Click"/>
+                                <Button x:Name="BtnBuild" Content="🔨 Build Maven" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnBuild_Click"/>
+                                <Button x:Name="BtnDeploy" Content="📦 Deploy Exploded" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnDeploy_Click"/>
 
-                            <Button x:Name="BtnTestDS" Content="🧪 Testar SicaDS" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnTestDS_Click"/>
-                            <Button x:Name="BtnCleanServer" Content="🧹 Limpar Servidor" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnCleanServer_Click"/>
+                                <Button x:Name="BtnRedeploy" Content="⚡ Redeploy Rápido" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnRedeploy_Click"/>
+                                <Button x:Name="BtnAutoSync" Content="🔄 Auto-Sync: OFF" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnAutoSync_Click"/>
 
-                            <Button x:Name="BtnOpenVsCode" Content="💻 Abrir VS Code" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnOpenVsCode_Click"/>
-                            <Button x:Name="BtnOpenBrowser" Content="🌐 Abrir SICA" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnOpenBrowser_Click"/>
+                                <Button x:Name="BtnTestDS" Content="🧪 Testar SicaDS" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnTestDS_Click"/>
+                                <Button x:Name="BtnCleanServer" Content="🧹 Limpar Servidor" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnCleanServer_Click"/>
 
-                            <Button x:Name="BtnMetamodelo" Content="🧬 Metamodelo JPA" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,0" Click="BtnMetamodelo_Click"/>
-                            <Button x:Name="BtnOpenLogs" Content="📂 Pasta de Logs" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,0" Click="BtnOpenLogs_Click"/>
-                        </UniformGrid>
+                                <Button x:Name="BtnOpenVsCode" Content="💻 Abrir VS Code" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,7" Click="BtnOpenVsCode_Click"/>
+                                <Button x:Name="BtnOpenBrowser" Content="🌐 Abrir SICA" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,7" Click="BtnOpenBrowser_Click"/>
+
+                                <Button x:Name="BtnMetamodelo" Content="🧬 Metamodelo JPA" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="0,0,4,0" Click="BtnMetamodelo_Click"/>
+                                <Button x:Name="BtnOpenLogs" Content="📂 Pasta de Logs" Style="{StaticResource ActionButtonStyle}" FontSize="12" Padding="10,8" Margin="4,0,0,0" Click="BtnOpenLogs_Click"/>
+                            </UniformGrid>
+                        </StackPanel>
                     </ScrollViewer>
 
                     <!-- Tip Footer -->

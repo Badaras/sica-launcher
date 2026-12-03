@@ -1,0 +1,56 @@
+{
+  "name": "bridge",
+  "displayName": "SICA Panel (WildFly & Banco)",
+  "description": "Painel integrado no VS Code para controlar WildFly 18, build, deploy exploded, debug, auto-sync e perfis de banco SicaDS com 1 clique.",
+  "version": "2.0.1",
+  "publisher": "sica-launcher",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onView:sicaPanel.mainView"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "sica-panel-container",
+          "title": "SICA",
+          "icon": "media/sica-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "sica-panel-container": [
+        {
+          "type": "webview",
+          "id": "sicaPanel.mainView",
+          "name": "Controle SICA"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "sicaPanel.switchDatabase",
+        "title": "SICA: Trocar Perfil de Banco (SicaDS)"
+      },
+      {
+        "command": "sicaPanel.openPanel",
+        "title": "SICA: Abrir Painel Lateral"
+      },
+      {
+        "command": "sicaPanel.startWildFlyDebug",
+        "title": "SICA: Iniciar WildFly + Debug (8787)"
+      },
+      {
+        "command": "sicaPanel.stopWildFly",
+        "title": "SICA: Parar WildFly"
+      }
+    ]
+  }
+}

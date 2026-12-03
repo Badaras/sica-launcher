@@ -421,14 +421,54 @@ public static class OfficialDownloader
         log("OK", "standalone.xml pré-configurado com AMBIENTE=DESE, IGNORAR_TAREFAS_PERIODICAS=true, driver sqlserver e 7 logs por categoria do SICA.");
     }
 
+    public static Models.SicaDsSettings? ReadSicaDS(string wfHome)
+    {
+        var xmlPath = Path.Combine(wfHome, "standalone", "configuration", "standalone.xml");
+        if (!File.Exists(xmlPath)) return null;
+
+        try
+        {
+            var doc = XDocument.Load(xmlPath);
+            var ds = doc.Descendants().FirstOrDefault(e =>
+                e.Name.LocalName == "datasource" &&
+                (string.Equals(e.Attribute("pool-name")?.Value, "SicaDS", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(e.Attribute("jndi-name")?.Value, "java:/SicaDS", StringComparison.OrdinalIgnoreCase)));
+            if (ds == null) return null;
+
+            var s = new Models.SicaDsSettings();
+            var url = ds.Elements().FirstOrDefault(e => e.Name.LocalName == "connection-url")?.Value?.Trim() ?? "";
+            s.ParseFromConnectionUrl(url);
+            s.DriverName = ds.Elements().FirstOrDefault(e => e.Name.LocalName == "driver")?.Value?.Trim() ?? "sqlserver";
+
+            var pool = ds.Elements().FirstOrDefault(e => e.Name.LocalName == "pool");
+            if (pool != null)
+            {
+                if (int.TryParse(pool.Elements().FirstOrDefault(e => e.Name.LocalName == "min-pool-size")?.Value, out var minP))
+                    s.MinPoolSize = minP;
+                if (int.TryParse(pool.Elements().FirstOrDefault(e => e.Name.LocalName == "max-pool-size")?.Value, out var maxP))
+                    s.MaxPoolSize = maxP;
+                var prefillStr = pool.Elements().FirstOrDefault(e => e.Name.LocalName == "prefill")?.Value;
+                if (!string.IsNullOrWhiteSpace(prefillStr))
+                    s.Prefill = string.Equals(prefillStr.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+            }
+
+            var sec = ds.Elements().FirstOrDefault(e => e.Name.LocalName == "security");
+            if (sec != null)
+            {
+                s.UserName = sec.Elements().FirstOrDefault(e => e.Name.LocalName == "user-name")?.Value?.Trim() ?? "";
+                s.Password = sec.Elements().FirstOrDefault(e => e.Name.LocalName == "password")?.Value ?? "";
+            }
+            return s;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public static void ConfigureSicaDS(
         string wfHome,
-        string host,
-        string port,
-        string database,
-        string user,
-        string password,
-        bool encryptTrustCert,
+        Models.SicaDsSettings settings,
         Action<string, string> log)
     {
         var xmlPath = Path.Combine(wfHome, "standalone", "configuration", "standalone.xml");
@@ -443,8 +483,10 @@ public static class OfficialDownloader
             ?? throw new InvalidOperationException("Seção <datasources> não encontrada no standalone.xml.");
 
         var dsNs = datasources.Name.Namespace;
-        var connUrl = $"jdbc:sqlserver://{host.Trim()}:{port.Trim()};databaseName={database.Trim()}" +
-                      (encryptTrustCert ? ";encrypt=true;trustServerCertificate=true" : "");
+        var connUrl = string.IsNullOrWhiteSpace(settings.ConnectionUrl)
+            ? settings.BuildConnectionUrl()
+            : settings.ConnectionUrl.Trim();
+        var drv = string.IsNullOrWhiteSpace(settings.DriverName) ? "sqlserver" : settings.DriverName.Trim();
 
         // Remove SicaDS antigo se existir
         var existing = datasources.Elements().FirstOrDefault(e =>
@@ -462,20 +504,22 @@ public static class OfficialDownloader
             new XText("\n                    "),
             new XElement(dsNs + "connection-url", connUrl),
             new XText("\n                    "),
-            new XElement(dsNs + "driver", "sqlserver"),
+            new XElement(dsNs + "driver", drv),
             new XText("\n                    "),
             new XElement(dsNs + "pool",
                 new XText("\n                        "),
-                new XElement(dsNs + "min-pool-size", "1"),
+                new XElement(dsNs + "min-pool-size", settings.MinPoolSize.ToString()),
                 new XText("\n                        "),
-                new XElement(dsNs + "max-pool-size", "20"),
+                new XElement(dsNs + "max-pool-size", settings.MaxPoolSize.ToString()),
+                new XText("\n                        "),
+                new XElement(dsNs + "prefill", settings.Prefill ? "true" : "false"),
                 new XText("\n                    ")),
             new XText("\n                    "),
             new XElement(dsNs + "security",
                 new XText("\n                        "),
-                new XElement(dsNs + "user-name", user.Trim()),
+                new XElement(dsNs + "user-name", settings.UserName.Trim()),
                 new XText("\n                        "),
-                new XElement(dsNs + "password", password),
+                new XElement(dsNs + "password", settings.Password),
                 new XText("\n                    ")),
             new XText("\n                    "),
             new XElement(dsNs + "validation",
@@ -492,6 +536,6 @@ public static class OfficialDownloader
 
         doc.Save(xmlPath);
         // Nunca loga a senha!
-        log("OK", $"Datasource java:/SicaDS salvo localmente no standalone.xml (host={host.Trim()}:{port.Trim()}, banco={database.Trim()}).");
+        log("OK", $"Datasource java:/SicaDS salvo no standalone.xml (URL={connUrl}, user={settings.UserName.Trim()}, pool={settings.MinPoolSize}-{settings.MaxPoolSize}).");
     }
 }

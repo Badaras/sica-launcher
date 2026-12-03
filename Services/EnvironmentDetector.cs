@@ -503,6 +503,10 @@ public static class EnvironmentDetector
                 if (r.ActiveGerenciarFlags.Count > 0)
                     warnings.Add($"Flags físicas ativas: {string.Join(", ", r.ActiveGerenciarFlags)}");
 
+                var dbLabel = string.IsNullOrWhiteSpace(r.CurrentDbName)
+                    ? "SicaDS OK"
+                    : $"Banco: {r.CurrentDbName} ({r.CurrentDbHost})";
+
                 r.WildFlyCheck = new CheckItem
                 {
                     Level = !r.HasSicaDS || string.Equals(r.AmbienteProp, "PROD", StringComparison.OrdinalIgnoreCase)
@@ -510,8 +514,8 @@ public static class EnvironmentDetector
                         : (warnings.Count > 0 ? CheckLevel.Warning : CheckLevel.Ok),
                     Summary = $"WildFly 18 encontrado (HTTP :{r.HttpPort} • CLI :{r.ManagementPort})",
                     Detail = warnings.Count == 0
-                        ? $"SicaDS OK • AMBIENTE={r.AmbienteProp} • Timers desabilitados"
-                        : string.Join(" • ", warnings)
+                        ? $"{dbLabel} • AMBIENTE={r.AmbienteProp} • Timers desabilitados"
+                        : $"{dbLabel} • {string.Join(" • ", warnings)}"
                 };
                 return;
             }
@@ -551,11 +555,22 @@ public static class EnvironmentDetector
             r.HttpPort = ParsePortExpression(httpBinding?.Attribute("port")?.Value, 8080) + offset;
             r.ManagementPort = ParsePortExpression(mgmtBinding?.Attribute("port")?.Value, 9990) + offset;
 
-            // SicaDS
-            r.HasSicaDS = doc.Descendants().Any(e =>
+            // SicaDS (lê apenas URL/host/databaseName, nunca senha)
+            var sicaDs = doc.Descendants().FirstOrDefault(e =>
                 e.Name.LocalName == "datasource" &&
                 (string.Equals(e.Attribute("pool-name")?.Value, "SicaDS", StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(e.Attribute("jndi-name")?.Value, "java:/SicaDS", StringComparison.OrdinalIgnoreCase)));
+
+            r.HasSicaDS = sicaDs != null;
+            if (sicaDs != null)
+            {
+                var connUrl = sicaDs.Elements().FirstOrDefault(e => e.Name.LocalName == "connection-url")?.Value?.Trim() ?? "";
+                r.CurrentDbUrl = connUrl;
+                var parsed = new SicaDsSettings();
+                parsed.ParseFromConnectionUrl(connUrl);
+                r.CurrentDbName = parsed.DatabaseName;
+                r.CurrentDbHost = string.IsNullOrWhiteSpace(parsed.Host) ? "" : $"{parsed.Host}:{parsed.Port}";
+            }
 
             // System properties (sem ler ou expor senhas)
             var sysProps = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "system-properties");
