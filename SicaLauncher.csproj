@@ -9,7 +9,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>SicaLauncher</AssemblyName>
     <RootNamespace>SicaLauncher</RootNamespace>
-    <Version>2.2.0</Version>
+    <Version>2.2.1</Version>
     <Product>SICA Launcher</Product>
     <Description>Configurador e Launcher automático do ambiente SICA (VS Code + WildFly 18 + Java 8)</Description>
     <ApplicationIcon>Assets\sica.ico</ApplicationIcon>

@@ -196,8 +196,8 @@ public partial class MainWindow : Window
             BtnInstallPanel.Visibility = !string.IsNullOrWhiteSpace(_report.VsCodeCmdPath) ? Visibility.Visible : Visibility.Collapsed;
 
             bool panelInstalled = VsCodeBridgeInstaller.IsInstalled();
-            TxtInstallPanel.Text = panelInstalled ? "Painel v2.1 OK" : "Instalar Painel";
-            TxtBadgeVsCodePanel.Text = panelInstalled ? "v2.1 OK" : "v2.1";
+            TxtInstallPanel.Text = panelInstalled ? "Painel v2.2 OK" : "Instalar Painel";
+            TxtBadgeVsCodePanel.Text = panelInstalled ? "v2.2 OK" : "v2.2";
 
             ApplyCard(AccentSetup, BadgeSetup, SummarySetup, DetailSetup, _report.WorkspaceSetupCheck);
 

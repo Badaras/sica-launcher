@@ -331,22 +331,31 @@ function writeSicaDsToStandaloneXml(wildFlyPath, settings) {
 
 // ==================== REDE & PROCESSOS ====================
 
-function checkPortListening(port, host = '127.0.0.1', timeoutMs = 280) {
+// Leitura PASSIVA da tabela TCP do Windows (ZERO conexão TCP contra porta JDWP 8787 -> elimina "handshake failed - connection prematurally closed"!)
+function getTcpPortsSnapshot() {
   return new Promise((resolve) => {
-    const sock = new net.Socket();
-    let done = false;
-    const finish = (ok) => {
-      if (done) return;
-      done = true;
-      try { sock.destroy(); } catch {}
-      resolve(ok);
-    };
-    sock.setTimeout(timeoutMs);
-    sock.once('connect', () => finish(true));
-    sock.once('timeout', () => finish(false));
-    sock.once('error', () => finish(false));
-    sock.connect(port, host);
+    exec('netstat -ano', { windowsHide: true, timeout: 4000, maxBuffer: 2 * 1024 * 1024 }, (err, stdout) => {
+      const listening = new Set();
+      const establishedLocal = new Set();
+      if (!err && stdout) {
+        const lines = stdout.split(/\r?\n/);
+        for (const line of lines) {
+          const m = /^\s*TCP\s+\S+:(\d+)\s+\S+\s+(\S+)\s+\d+/i.exec(line);
+          if (!m) continue;
+          const port = parseInt(m[1], 10);
+          const state = m[2].toUpperCase();
+          if (state === 'LISTENING' || state === 'ESCUTANDO') listening.add(port);
+          else if (state === 'ESTABLISHED' || state === 'ESTABELECIDA') establishedLocal.add(port);
+        }
+      }
+      resolve({ listening, establishedLocal });
+    });
   });
+}
+
+async function checkPortListening(port) {
+  const snap = await getTcpPortsSnapshot();
+  return snap.listening.has(port);
 }
 
 function testTcpHost(host, port, timeoutMs = 4500) {
@@ -446,17 +455,19 @@ function startWildFlyInTerminal(envInfo, termName = 'WildFly 18 (SICA)') {
 }
 
 async function stopWildFlyGracefully(envInfo) {
-  const mgmtUp = await checkPortListening(envInfo.managementPort);
-  const httpUp = await checkPortListening(envInfo.httpPort);
+  const snap0 = await getTcpPortsSnapshot();
+  const mgmtUp = snap0.listening.has(envInfo.managementPort);
+  const httpUp = snap0.listening.has(envInfo.httpPort);
   if (!mgmtUp && !httpUp) return true;
 
   if (mgmtUp) {
     await runJbossCli(envInfo, ':shutdown');
     for (let i = 0; i < 20; i++) {
       await delay(1000);
-      const m = await checkPortListening(envInfo.managementPort);
-      const h = await checkPortListening(envInfo.httpPort);
-      const d = await checkPortListening(envInfo.debugPort);
+      const s = await getTcpPortsSnapshot();
+      const m = s.listening.has(envInfo.managementPort);
+      const h = s.listening.has(envInfo.httpPort);
+      const d = s.listening.has(envInfo.debugPort);
       if (!m && !h && !d) {
         await delay(400);
         return true;
@@ -467,7 +478,8 @@ async function stopWildFlyGracefully(envInfo) {
   // Fallback seguro: encerra apenas o PID das portas deste WildFly
   await killWildFlyByPorts([envInfo.managementPort, envInfo.httpPort]);
   await delay(1500);
-  const stillUp = (await checkPortListening(envInfo.managementPort)) || (await checkPortListening(envInfo.httpPort));
+  const sFinal = await getTcpPortsSnapshot();
+  const stillUp = sFinal.listening.has(envInfo.managementPort) || sFinal.listening.has(envInfo.httpPort);
   return !stillUp;
 }
 
@@ -588,6 +600,98 @@ function processLauncherCommandFile(vscDir) {
   }
 }
 
+// ==================== AUTO-SYNC NATIVO AO SALVAR (XHTML / WEB / CLASSES) ====================
+
+function formatNowTime() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+function isPathInside(filePath, dirPath) {
+  if (!filePath || !dirPath) return false;
+  const rel = path.relative(dirPath, filePath);
+  return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+function copyFileWithRetry(src, dest, attempts = 6) {
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  let lastErr = null;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      fs.copyFileSync(src, dest);
+      return true;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr;
+}
+
+function getExplodedTargets(envInfo) {
+  if (!envInfo.wildFlyPath || !envInfo.sicaWebDir) return null;
+  const app = path.join(envInfo.wildFlyPath, 'standalone', 'deployments', 'SICA-ear.ear');
+  const war = path.join(app, 'SicaWeb.war');
+  const ejb = path.join(app, 'SicaServer.jar');
+  if (!fs.existsSync(war) || !fs.statSync(war).isDirectory()) return null;
+
+  return {
+    war,
+    ejb,
+    webappSrc: path.join(envInfo.sicaWebDir, 'SICA-web', 'src', 'main', 'webapp'),
+    webResSrc: path.join(envInfo.sicaWebDir, 'SICA-web', 'src', 'main', 'resources'),
+    ejbResSrc: path.join(envInfo.sicaWebDir, 'SICA-ejb', 'src', 'main', 'resources'),
+    webClassesSrc: path.join(envInfo.sicaWebDir, 'SICA-web', 'target', 'classes'),
+    ejbClassesSrc: path.join(envInfo.sicaWebDir, 'SICA-ejb', 'target', 'classes')
+  };
+}
+
+function syncSingleSourceFile(filePath, envInfo) {
+  const t = getExplodedTargets(envInfo);
+  if (!t || !fs.existsSync(filePath)) return null;
+
+  // 1) SICA-web/src/main/webapp -> SicaWeb.war/ (xhtml, js, css, html, imagens...)
+  if (isPathInside(filePath, t.webappSrc)) {
+    const rel = path.relative(t.webappSrc, filePath);
+    if (path.basename(rel).toLowerCase() === 'web.xml') return null; // preserva FACELETS_REFRESH_PERIOD no deploy
+    copyFileWithRetry(filePath, path.join(t.war, rel));
+    return rel;
+  }
+
+  // 2) SICA-web/src/main/resources -> SicaWeb.war/WEB-INF/classes/
+  if (isPathInside(filePath, t.webResSrc)) {
+    const rel = path.relative(t.webResSrc, filePath);
+    copyFileWithRetry(filePath, path.join(t.war, 'WEB-INF', 'classes', rel));
+    return rel;
+  }
+
+  // 3) SICA-ejb/src/main/resources -> SicaServer.jar/
+  if (isPathInside(filePath, t.ejbResSrc) && fs.existsSync(t.ejb)) {
+    const rel = path.relative(t.ejbResSrc, filePath);
+    copyFileWithRetry(filePath, path.join(t.ejb, rel));
+    return rel;
+  }
+
+  return null;
+}
+
+function syncSingleClassFile(filePath, envInfo) {
+  const t = getExplodedTargets(envInfo);
+  if (!t || !fs.existsSync(filePath)) return false;
+
+  if (isPathInside(filePath, t.webClassesSrc)) {
+    const rel = path.relative(t.webClassesSrc, filePath);
+    copyFileWithRetry(filePath, path.join(t.war, 'WEB-INF', 'classes', rel));
+    return true;
+  }
+  if (isPathInside(filePath, t.ejbClassesSrc) && fs.existsSync(t.ejb)) {
+    const rel = path.relative(t.ejbClassesSrc, filePath);
+    copyFileWithRetry(filePath, path.join(t.ejb, rel));
+    return true;
+  }
+  return false;
+}
+
 // ==================== WEBVIEW SIDEBAR PROVIDER ====================
 
 class SicaPanelProvider {
@@ -595,6 +699,8 @@ class SicaPanelProvider {
     this.context = context;
     this.view = null;
     this.onStateUpdated = onStateUpdated;
+    this.autoSyncEnabled = true;
+    this.lastSyncInfo = '';
   }
 
   resolveWebviewView(webviewView) {
@@ -622,11 +728,11 @@ class SicaPanelProvider {
 
   async pushState() {
     const env = resolveEnv();
-    const [mgmtRunning, httpRunning, debugListening] = await Promise.all([
-      checkPortListening(env.managementPort),
-      checkPortListening(env.httpPort),
-      checkPortListening(env.debugPort)
-    ]);
+    const snap = await getTcpPortsSnapshot();
+    const mgmtRunning = snap.listening.has(env.managementPort);
+    const httpRunning = snap.listening.has(env.httpPort);
+    const debugListening = snap.listening.has(env.debugPort);
+    const debugAttached = snap.establishedLocal.has(env.debugPort);
     const wildFlyRunning = mgmtRunning || httpRunning;
     const profiles = loadProfiles();
 
@@ -643,6 +749,9 @@ class SicaPanelProvider {
       deployKind: env.deployKind,
       wildFlyRunning,
       debugListening,
+      debugAttached,
+      autoSyncEnabled: this.autoSyncEnabled,
+      lastSyncInfo: this.lastSyncInfo,
       profiles
     };
 
@@ -950,13 +1059,20 @@ class SicaPanelProvider {
         break;
 
       case 'autoSync': {
-        const existing = findExistingTerminal('SICA: auto-sync (web + java)');
-        if (existing) {
-          existing.show(false);
-          this.postToast('info', 'Auto-Sync já está aberto no terminal.');
-          return;
-        }
-        await runTaskReliable(env, 'SICA: auto-sync (web + java)', () => this.runDeployScript(env, 'Watch'));
+        this.autoSyncEnabled = !this.autoSyncEnabled;
+        this.postToast(
+          this.autoSyncEnabled ? 'ok' : 'warn',
+          this.autoSyncEnabled
+            ? 'Auto-Sync ao salvar ATIVADO! Todo Ctrl+S em .xhtml/.js/.css/.java já atualiza o WildFly.'
+            : 'Auto-Sync ao salvar pausado.'
+        );
+        await this.pushState();
+        break;
+      }
+
+      case 'syncNow': {
+        this.runDeployScript(env, 'Sync');
+        this.postToast('ok', 'Sincronização completa (webapp + classes) iniciada!');
         break;
       }
 
@@ -992,13 +1108,22 @@ class SicaPanelProvider {
   }
 
   async attachDebugger(env, withAutoSync) {
-    const dbgOpen = await checkPortListening(env.debugPort);
+    const snap = await getTcpPortsSnapshot();
+    const dbgOpen = snap.listening.has(env.debugPort);
+    const dbgAlreadyAttached = snap.establishedLocal.has(env.debugPort);
+    if (dbgAlreadyAttached) {
+      this.postToast('ok', `Debugger já está conectado na porta ${env.debugPort}!`);
+      return;
+    }
     if (!dbgOpen) {
       this.postToast('err', `Porta debug ${env.debugPort} não está aberta. Inicie ou reinicie o WildFly com Debug (8787)!`);
       return;
     }
     if (env.folder) {
-      const cfgName = withAutoSync ? 'WildFly: anexar debug + auto-sync' : 'WildFly: anexar debug (servidor já iniciado)';
+      // Com Auto-Sync nativo da extensão ativo, anexa direto no debugger sem abrir terminal PowerShell duplicado!
+      const cfgName = withAutoSync && !this.autoSyncEnabled
+        ? 'WildFly: anexar debug + auto-sync'
+        : 'WildFly: anexar debug (servidor já iniciado)';
       const ok = await vscode.debug.startDebugging(env.folder, cfgName);
       if (!ok) {
         await vscode.debug.startDebugging(env.folder, {
@@ -1009,7 +1134,7 @@ class SicaPanelProvider {
           port: env.debugPort
         });
       }
-      this.postToast('ok', 'Debugger anexado na porta 8787!');
+      this.postToast('ok', `Debugger anexado na porta ${env.debugPort} + Auto-Sync ativo!`);
     }
   }
 }
@@ -1099,6 +1224,75 @@ function activate(context) {
   provider.pushState();
   const pollTimer = setInterval(() => provider.pushState(), 4000);
   context.subscriptions.push({ dispose: () => clearInterval(pollTimer) });
+
+  // ==================== AUTO-SYNC NATIVO AO SALVAR (Ctrl+S) ====================
+  // 1) Copia imediatamente .xhtml / .js / .css / resources ao salvar no VS Code (< 5ms, sem terminal extra)
+  const saveListener = vscode.workspace.onDidSaveTextDocument((doc) => {
+    if (!provider.autoSyncEnabled) return;
+    try {
+      const env = resolveEnv();
+      const syncedRel = syncSingleSourceFile(doc.uri.fsPath, env);
+      if (syncedRel) {
+        const shortName = path.basename(syncedRel);
+        provider.lastSyncInfo = `${shortName} (${formatNowTime()})`;
+        vscode.window.setStatusBarMessage(`$(check) SICA Sync: ${syncedRel}`, 3500);
+        provider.post({
+          type: 'syncPulse',
+          file: shortName,
+          info: provider.lastSyncInfo
+        });
+      }
+    } catch (err) {
+      vscode.window.setStatusBarMessage(`$(warning) SICA Sync erro: ${err.message}`, 5000);
+    }
+  });
+  context.subscriptions.push(saveListener);
+
+  // 2) Observa classes .class recompiladas pelo ECJ do VS Code (SICA-web / SICA-ejb) com debounce
+  const pendingClasses = new Set();
+  let classDebounce = null;
+  const flushPendingClasses = () => {
+    classDebounce = null;
+    if (!provider.autoSyncEnabled) {
+      pendingClasses.clear();
+      return;
+    }
+    const batch = Array.from(pendingClasses);
+    pendingClasses.clear();
+    // Ignora lotes enormes (> 300 classes) de um mvn clean install completo
+    if (batch.length === 0 || batch.length > 300) return;
+
+    try {
+      const env = resolveEnv();
+      let copied = 0;
+      for (const f of batch) {
+        try {
+          if (syncSingleClassFile(f, env)) copied++;
+        } catch {}
+      }
+      if (copied > 0) {
+        provider.lastSyncInfo = `${copied} classe(s) (${formatNowTime()})`;
+        vscode.window.setStatusBarMessage(`$(check) SICA Sync: ${copied} classe(s) atualizada(s) no deploy`, 3500);
+        provider.post({
+          type: 'syncPulse',
+          file: `${copied} classe(s)`,
+          info: provider.lastSyncInfo
+        });
+      }
+    } catch {}
+  };
+
+  const queueClassFile = (uri) => {
+    if (!provider.autoSyncEnabled) return;
+    pendingClasses.add(uri.fsPath);
+    if (classDebounce) clearTimeout(classDebounce);
+    classDebounce = setTimeout(flushPendingClasses, 500);
+  };
+
+  const classWatcher = vscode.workspace.createFileSystemWatcher('**/SICA-{web,ejb}/target/classes/**/*.class');
+  classWatcher.onDidChange(queueClassFile);
+  classWatcher.onDidCreate(queueClassFile);
+  context.subscriptions.push(classWatcher);
 
   // Ponte de comandos do SicaLauncher.exe
   const folders = vscode.workspace.workspaceFolders || [];

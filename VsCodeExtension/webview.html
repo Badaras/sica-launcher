@@ -335,6 +335,7 @@
     </div>
 
     <div id="deployLine" class="deploy-line">Deploy: —</div>
+    <div id="syncLine" class="deploy-line ok" style="margin-top:-6px;margin-bottom:8px;">Auto-Sync ao salvar: ATIVO</div>
 
     <!-- Botão principal adaptativo -->
     <div id="ctaStopped" class="grid-2" style="margin-bottom:6px;">
@@ -529,9 +530,9 @@
         <svg class="ic ic-sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
         <span class="lbl">Redeploy Rápido</span>
       </button>
-      <button onclick="send('autoSync')">
+      <button id="btnAutoSync" onclick="send('autoSync')" title="Liga/desliga a cópia automática de .xhtml, .js, .css e .class ao apertar Ctrl+S">
         <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-        <span class="lbl">Auto-Sync</span>
+        <span class="lbl" id="txtAutoSync">Sync Salvar: ON</span>
       </button>
       <button onclick="send('tailLog')">
         <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
@@ -743,14 +744,37 @@
       document.getElementById('ctaRunning').style.display = msg.wildFlyRunning ? 'grid' : 'none';
 
       const pillDbg = document.getElementById('pillDebug');
-      pillDbg.className = 'pill ' + (msg.debugListening ? 'warn' : '');
-      pillDbg.textContent = 'Debug :' + (msg.debugPort || 8787);
+      if (msg.debugAttached) {
+        pillDbg.className = 'pill ok';
+        pillDbg.textContent = 'Debug :' + (msg.debugPort || 8787) + ' (Conectado)';
+      } else if (msg.debugListening) {
+        pillDbg.className = 'pill warn';
+        pillDbg.textContent = 'Debug :' + (msg.debugPort || 8787);
+      } else {
+        pillDbg.className = 'pill';
+        pillDbg.textContent = 'Debug :' + (msg.debugPort || 8787);
+      }
 
       document.getElementById('txtHttp').textContent = ':' + (msg.httpPort || 8080);
 
       const depEl = document.getElementById('deployLine');
       depEl.className = 'deploy-line ' + (msg.deployKind || '');
       depEl.textContent = 'Deploy: ' + (msg.deployState || '—');
+
+      const syncOn = msg.autoSyncEnabled !== false;
+      const syncEl = document.getElementById('syncLine');
+      syncEl.className = 'deploy-line ' + (syncOn ? 'ok' : 'warn');
+      syncEl.textContent = syncOn
+        ? ('Auto-Sync ao salvar: ATIVO' + (msg.lastSyncInfo ? ' • ' + msg.lastSyncInfo : ''))
+        : 'Auto-Sync ao salvar: PAUSADO';
+
+      const btnSync = document.getElementById('btnAutoSync');
+      const txtSync = document.getElementById('txtAutoSync');
+      if (btnSync && txtSync) {
+        txtSync.textContent = syncOn ? 'Sync Salvar: ON' : 'Sync Salvar: OFF';
+        btnSync.style.borderColor = syncOn ? 'rgba(16,185,129,0.5)' : '';
+        btnSync.style.color = syncOn ? '#6ee7b7' : '';
+      }
 
       const dbName = msg.currentDb?.DatabaseName || (msg.hasSicaDS ? 'SicaDS' : 'Não configurado');
       document.getElementById('txtActiveDb').textContent = dbName;
@@ -774,6 +798,12 @@
 
       if (!hadDb && msg.currentDb) {
         populateEditor(msg.currentDb, matchedName || msg.currentDb.DatabaseName || '');
+      }
+    } else if (msg.type === 'syncPulse') {
+      const syncEl = document.getElementById('syncLine');
+      if (syncEl) {
+        syncEl.className = 'deploy-line ok';
+        syncEl.textContent = 'Auto-Sync ao salvar: ATIVO • ' + (msg.info || msg.file || '');
       }
     } else if (msg.type === 'populateDb') {
       populateEditor(msg.settings, msg.profileName);

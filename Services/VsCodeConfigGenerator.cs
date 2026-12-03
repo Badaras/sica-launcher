@@ -509,11 +509,11 @@ function Ativar-RefreshFacelets {
     $webXml = Join-Path $War 'WEB-INF\web.xml'
     $conteudo = [IO.File]::ReadAllText($webXml)
     if ($conteudo -match 'javax\.faces\.FACELETS_REFRESH_PERIOD') { return }
-    $param = "<context-param>`r`n`t`t<!-- adicionado pelo deploy de desenvolvimento (SicaLauncher) -->`r`n`t`t<param-name>javax.faces.FACELETS_REFRESH_PERIOD</param-name>`r`n`t`t<param-value>1</param-value>`r`n`t</context-param>`r`n`t"
+    $param = "<context-param>`r`n`t`t<!-- adicionado pelo deploy de desenvolvimento (SicaLauncher) -->`r`n`t`t<param-name>javax.faces.FACELETS_REFRESH_PERIOD</param-name>`r`n`t`t<param-value>0</param-value>`r`n`t</context-param>`r`n`t"
     $regex = New-Object System.Text.RegularExpressions.Regex('<context-param>')
     $conteudo = $regex.Replace($conteudo, $param + '<context-param>', 1)
     [IO.File]::WriteAllText($webXml, $conteudo, (New-Object System.Text.UTF8Encoding($false)))
-    Escrever 'web.xml publicado: FACELETS_REFRESH_PERIOD=1 (somente na cópia do servidor)'
+    Escrever 'web.xml publicado: FACELETS_REFRESH_PERIOD=0 (recarga imediata de .xhtml no servidor)'
 }
 
 function Copiar([string]$origem, [string]$destino, [string[]]$excluirArquivos = @()) {

@@ -2,7 +2,7 @@
   "name": "bridge",
   "displayName": "SICA Dev Panel (WildFly, Maven & Banco)",
   "description": "Painel integrado no VS Code para controlar WildFly 18, build Maven, ECJ, Update Projeto (Alt+F5), Clean Java Workspace, deploy exploded, debug e perfis de banco SicaDS.",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "publisher": "sica-launcher",
   "engines": {
     "vscode": "^1.75.0"
