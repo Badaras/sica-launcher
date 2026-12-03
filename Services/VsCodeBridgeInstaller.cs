@@ -10,7 +10,7 @@ namespace SicaLauncher.Services;
 public static class VsCodeBridgeInstaller
 {
     public const string ExtensionId = "sica-launcher.bridge";
-    public const string ExtensionVersion = "2.0.1";
+    public const string ExtensionVersion = "2.1.0";
     public const string CommandFileName = ".sica-launcher-cmd.json";
     public const string AckFileName = ".sica-launcher-ack.json";
 
@@ -192,8 +192,8 @@ public static class VsCodeBridgeInstaller
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
   <Metadata>
     <Identity Language="en-US" Id="bridge" Version="{ExtensionVersion}" Publisher="sica-launcher"/>
-    <DisplayName>SICA Panel (WildFly &amp; Banco)</DisplayName>
-    <Description xml:space="preserve">Painel integrado no VS Code para controlar WildFly 18, build, deploy exploded, debug, auto-sync e perfis de banco SicaDS com 1 clique.</Description>
+    <DisplayName>SICA Dev Panel (WildFly, Maven &amp; Banco)</DisplayName>
+    <Description xml:space="preserve">Painel integrado no VS Code para controlar WildFly 18, build Maven, ECJ, Update Projeto (Alt+F5), Clean Java Workspace, deploy exploded, debug e perfis de banco SicaDS.</Description>
     <Tags>sica,wildfly,java</Tags>
     <Categories>Other</Categories>
     <GalleryFlags>Private</GalleryFlags>

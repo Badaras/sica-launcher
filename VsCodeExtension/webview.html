@@ -4,184 +4,303 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>
+  :root {
+    --card-bg: rgba(255, 255, 255, 0.032);
+    --card-bd: var(--vscode-panel-border, rgba(255, 255, 255, 0.09));
+    --btn-bg: rgba(255, 255, 255, 0.055);
+    --btn-hover: rgba(255, 255, 255, 0.11);
+    --btn-bd: rgba(255, 255, 255, 0.1);
+    --emerald: #10b981;
+    --emerald-bg: #059669;
+    --indigo: #6366f1;
+    --indigo-bg: #4f46e5;
+    --sky: #38bdf8;
+    --amber: #f59e0b;
+    --rose: #ef4444;
+  }
+
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    padding: 10px;
-    font-family: var(--vscode-font-family, 'Segoe UI', sans-serif);
+    padding: 10px 10px 18px;
+    font-family: var(--vscode-font-family, 'Segoe UI', system-ui, sans-serif);
     font-size: 12px;
     color: var(--vscode-foreground);
     background: var(--vscode-sideBar-background);
+    user-select: none;
   }
-  .section {
-    background: var(--vscode-editorWidget-background, rgba(255,255,255,0.03));
-    border: 1px solid var(--vscode-panel-border, rgba(255,255,255,0.1));
-    border-radius: 8px;
-    padding: 10px;
+
+  svg.ic {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  svg.ic-sm { width: 12px; height: 12px; }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-bd);
+    border-radius: 10px;
+    padding: 10px 11px;
     margin-bottom: 10px;
   }
-  .sec-title {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    color: var(--vscode-descriptionForeground);
-    margin: 0 0 8px 0;
+  .card-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 9px;
   }
-  .status-row {
+  .card-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: var(--vscode-descriptionForeground);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* STATUS PILLS */
+  .pills {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
-    margin-bottom: 6px;
+    margin-bottom: 7px;
   }
   .pill {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     padding: 3px 8px;
-    border-radius: 12px;
+    border-radius: 99px;
     font-size: 11px;
     font-weight: 600;
-    background: rgba(148, 163, 184, 0.14);
-    color: var(--vscode-descriptionForeground, #cbd5e1);
-    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(148, 163, 184, 0.12);
+    color: var(--vscode-descriptionForeground);
+    border: 1px solid rgba(148, 163, 184, 0.22);
   }
-  .pill.ok { background: rgba(16, 185, 129, 0.18); color: #34d399; border-color: rgba(16, 185, 129, 0.45); }
-  .pill.warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border-color: rgba(245, 158, 11, 0.45); }
-  .pill.err { background: rgba(239, 68, 68, 0.18); color: #f87171; border-color: rgba(239, 68, 68, 0.45); }
-  .pill.link { cursor: pointer; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: rgba(56, 189, 248, 0.45); }
-  .pill.link:hover { background: rgba(56, 189, 248, 0.28); }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
-  .pill.ok .dot { background: #10b981; }
+  .pill.ok {
+    background: rgba(16, 185, 129, 0.16);
+    color: #34d399;
+    border-color: rgba(16, 185, 129, 0.45);
+  }
+  .pill.warn {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fbbf24;
+    border-color: rgba(245, 158, 11, 0.45);
+  }
+  .pill.link {
+    cursor: pointer;
+    background: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+    border-color: rgba(56, 189, 248, 0.42);
+  }
+  .pill.link:hover { background: rgba(56, 189, 248, 0.25); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .pill.ok .dot { box-shadow: 0 0 6px #10b981; }
 
-  .meta-line {
+  .deploy-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     font-size: 11px;
     color: var(--vscode-descriptionForeground);
-    word-break: break-all;
+    margin-bottom: 9px;
   }
+  .deploy-line.ok { color: #6ee7b7; }
+  .deploy-line.warn { color: #fcd34d; }
+  .deploy-line.err { color: #fca5a5; }
 
-  .btn-grid {
+  /* BUTTONS */
+  .grid-2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 6px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 5px;
   }
   button {
     font-family: inherit;
     font-size: 11.5px;
     font-weight: 600;
-    padding: 7px 8px;
-    border-radius: 6px;
-    border: 1px solid var(--vscode-button-border, rgba(255,255,255,0.1));
-    background: var(--vscode-button-secondaryBackground, #263450);
-    color: var(--vscode-button-secondaryForeground, #f1f5f9);
+    padding: 7px 9px;
+    border-radius: 7px;
+    border: 1px solid var(--btn-bd);
+    background: var(--btn-bg);
+    color: var(--vscode-foreground);
     cursor: pointer;
-    text-align: left;
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 5px;
-    transition: filter 0.12s ease;
+    gap: 6px;
+    transition: background 0.12s, border-color 0.12s, transform 0.05s;
+    text-align: left;
+    min-width: 0;
   }
-  button:hover:not(:disabled) { filter: brightness(1.16); }
-  button:disabled { opacity: 0.45; cursor: not-allowed; }
-  button.full { grid-column: 1 / -1; justify-content: center; text-align: center; }
+  button span.lbl {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) {
+    background: var(--btn-hover);
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+  button:active:not(:disabled) { transform: scale(0.985); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  button.full { grid-column: 1 / -1; justify-content: center; }
   button.primary {
-    background: #059669;
+    background: linear-gradient(135deg, #059669, #0d9488);
     border-color: #10b981;
-    color: #ffffff;
+    color: #fff;
     font-weight: 700;
-    padding: 9px 10px;
+    padding: 8.5px 10px;
   }
+  button.primary:hover:not(:disabled) { filter: brightness(1.1); border-color: #34d399; }
+
   button.indigo {
-    background: #4f46e5;
+    background: linear-gradient(135deg, #4f46e5, #6366f1);
     border-color: #818cf8;
-    color: #ffffff;
-    justify-content: center;
+    color: #fff;
+    font-weight: 700;
+    padding: 8.5px 10px;
   }
+  button.indigo:hover:not(:disabled) { filter: brightness(1.1); }
+
+  button.sky-outline {
+    background: rgba(56, 189, 248, 0.1);
+    border-color: rgba(56, 189, 248, 0.38);
+    color: #bae6fd;
+  }
+  button.sky-outline:hover:not(:disabled) { background: rgba(56, 189, 248, 0.2); }
+
   button.danger {
-    background: rgba(185, 28, 28, 0.35);
-    border-color: rgba(239, 68, 68, 0.55);
+    background: rgba(185, 28, 28, 0.24);
+    border-color: rgba(239, 68, 68, 0.45);
     color: #fca5a5;
   }
+  button.danger:hover:not(:disabled) { background: rgba(220, 38, 38, 0.42); color: #fff; border-color: #ef4444; }
+
   button.mini {
-    padding: 3px 7px;
+    padding: 3.5px 7px;
     font-size: 10.5px;
+    border-radius: 6px;
     justify-content: center;
   }
 
+  /* DB SECTION */
+  .db-active-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: rgba(99, 102, 241, 0.1);
+    border: 1px solid rgba(129, 140, 248, 0.28);
+    border-radius: 7px;
+    padding: 6px 8px;
+    margin-bottom: 7px;
+  }
+  .db-name { font-weight: 700; color: #c7d2fe; font-size: 12px; }
+  .db-host { font-size: 10.5px; color: var(--vscode-descriptionForeground); }
+
+  .row { display: flex; gap: 5px; align-items: center; }
+  .row > * { flex: 1; min-width: 0; }
+  .row > .shrink { flex: 0 0 auto; }
+
   select, input[type="text"], input[type="password"], input[type="number"] {
     width: 100%;
-    padding: 6px 8px;
-    border-radius: 5px;
+    padding: 5.5px 8px;
+    border-radius: 6px;
     border: 1px solid var(--vscode-input-border, rgba(255,255,255,0.16));
     background: var(--vscode-input-background, #0d1526);
     color: var(--vscode-input-foreground, #f1f5f9);
     font-family: inherit;
     font-size: 11.5px;
+    outline: none;
   }
+  select:focus, input:focus { border-color: var(--sky); }
   input.mono { font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 11px; }
-  label {
+  label.fld {
     display: block;
     font-size: 10.5px;
     color: var(--vscode-descriptionForeground);
-    margin: 7px 0 3px 0;
+    margin: 7px 0 3px;
   }
-  .row { display: flex; gap: 6px; align-items: center; }
-  .row > * { flex: 1; }
-  .row > .shrink { flex: 0 0 auto; }
-  .check-row {
+  label.chk {
     display: flex;
     align-items: center;
     gap: 6px;
     margin-top: 7px;
     font-size: 11px;
-    color: var(--vscode-foreground);
     cursor: pointer;
   }
-  .check-row input { width: auto; margin: 0; }
+  label.chk input { width: auto; margin: 0; }
 
   .db-editor {
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--vscode-panel-border, rgba(255,255,255,0.1));
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px solid var(--card-bd);
     display: none;
   }
   .db-editor.open { display: block; }
   .xml-box {
     margin-top: 8px;
     padding: 7px;
-    border-radius: 5px;
-    background: rgba(0,0,0,0.35);
-    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.07);
     font-family: var(--vscode-editor-font-family, Consolas, monospace);
     font-size: 10px;
     color: #93c5fd;
     white-space: pre;
     overflow-x: auto;
     line-height: 1.35;
+    user-select: text;
   }
+
+  .kbd {
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--vscode-descriptionForeground);
+    margin-left: auto;
+  }
+
   .toast {
     font-size: 11px;
-    padding: 6px 8px;
-    border-radius: 6px;
-    margin-bottom: 8px;
+    font-weight: 600;
+    padding: 7px 9px;
+    border-radius: 7px;
+    margin-bottom: 9px;
     display: none;
+    line-height: 1.35;
   }
   .toast.show { display: block; }
-  .toast.info { background: rgba(56,189,248,0.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.4); }
-  .toast.ok   { background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
-  .toast.err  { background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+  .toast.info { background: rgba(56,189,248,0.16); color: #bae6fd; border: 1px solid rgba(56,189,248,0.4); }
+  .toast.ok   { background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.45); }
+  .toast.warn { background: rgba(245,158,11,0.16); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45); }
+  .toast.err  { background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45); }
 
   .warn-banner {
     background: rgba(245, 158, 11, 0.14);
     border: 1px solid rgba(245, 158, 11, 0.4);
     color: #fcd34d;
-    padding: 7px 8px;
-    border-radius: 6px;
+    padding: 8px;
+    border-radius: 8px;
     font-size: 11px;
-    margin-bottom: 8px;
+    margin-bottom: 9px;
     display: none;
   }
 </style>
@@ -189,110 +308,158 @@
 <body>
 
   <div id="warnNoWorkspace" class="warn-banner">
-    WildFly / configuração SICA não detectados neste workspace. Abra a pasta do projeto SICA (com <code>.vscode/tasks.json</code>) ou rode o <b>SicaLauncher.exe</b> uma vez.
+    WildFly / configuração SICA não detectados neste workspace. Abra a pasta do projeto SICA ou execute o <b>SicaLauncher.exe</b>.
   </div>
 
   <div id="toast" class="toast"></div>
 
-  <!-- ==================== STATUS AO VIVO ==================== -->
-  <div class="section">
-    <div class="sec-title">
-      <span>Status do Servidor</span>
-      <button class="mini" onclick="send('refresh')" title="Atualizar status">↻ Atualizar</button>
+  <!-- ==================== 1. SERVIDOR WILDFLY & DEBUG ==================== -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
+        WildFly 18 &amp; Debug
+      </span>
+      <button class="mini" onclick="send('refresh')" title="Atualizar status">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      </button>
     </div>
-    <div class="status-row">
-      <span id="pillWildFly" class="pill"><span class="dot"></span><span id="txtWildFly">WildFly: —</span></span>
+
+    <div class="pills">
+      <span id="pillWildFly" class="pill"><span class="dot"></span><span id="txtWildFly">Parado</span></span>
       <span id="pillDebug" class="pill">Debug :8787</span>
-      <span id="pillHttp" class="pill link" onclick="send('openBrowser')" title="Abrir SICA no navegador">🌐 :8080</span>
+      <span id="pillHttp" class="pill link" onclick="send('openBrowser')" title="Abrir SICA no navegador">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <span id="txtHttp">:8080</span>
+      </span>
     </div>
-    <div class="meta-line" id="txtDeploy">Deploy: —</div>
+
+    <div id="deployLine" class="deploy-line">Deploy: —</div>
+
+    <!-- Botão principal adaptativo -->
+    <div id="ctaStopped" class="grid-2" style="margin-bottom:6px;">
+      <button class="full primary" onclick="send('startWildFlyDebug')">
+        <svg class="ic" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3" fill="currentColor" stroke="none"/></svg>
+        <span class="lbl">Iniciar WildFly + Debug (8787)</span>
+      </button>
+    </div>
+
+    <div id="ctaRunning" class="grid-2" style="margin-bottom:6px;display:none;">
+      <button class="full indigo" onclick="send('attachDebugAutoSync')">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <span class="lbl">Anexar Debug + Auto-Sync</span>
+      </button>
+    </div>
+
+    <div class="grid-3">
+      <button onclick="send('startWildFlyOnly')" title="Subir só o WildFly no terminal (com --debug 8787)">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        <span class="lbl">Só WF</span>
+      </button>
+      <button onclick="send('restartWildFly')" title="Parar e subir WildFly com debug 8787">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span class="lbl">Reiniciar</span>
+      </button>
+      <button class="danger" onclick="send('stopWildFly')" title="Encerrar WildFly">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor" stroke="none"/></svg>
+        <span class="lbl">Parar</span>
+      </button>
+    </div>
   </div>
 
-  <!-- ==================== BANCO DE DADOS (SicaDS) ==================== -->
-  <div class="section">
-    <div class="sec-title">
-      <span>Banco de Dados (SicaDS)</span>
-      <button class="mini" id="btnToggleDbEditor" onclick="toggleDbEditor()">⚙ Configurar</button>
+  <!-- ==================== 2. BANCO DE DADOS (SicaDS) ==================== -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        Banco de Dados (SicaDS)
+      </span>
+      <div class="row" style="flex:0 0 auto;gap:4px;">
+        <button class="mini" onclick="send('testSicaDS')" title="Testar conexão no pool SicaDS">Testar</button>
+        <button class="mini" id="btnToggleDbEditor" onclick="toggleDbEditor()">Configurar</button>
+      </div>
     </div>
 
-    <div class="meta-line" style="margin-bottom:6px;">
-      Ativo: <strong id="txtActiveDb" style="color:#c7d2fe;">—</strong>
-      <span id="txtActiveHost" style="opacity:0.8;"></span>
+    <div class="db-active-row">
+      <div style="min-width:0;overflow:hidden;">
+        <div class="db-name" id="txtActiveDb">—</div>
+        <div class="db-host" id="txtActiveHost"></div>
+      </div>
     </div>
 
     <div class="row">
       <select id="selProfile" onchange="onQuickProfileSelected()">
         <option value="">— Selecione um perfil salvo —</option>
       </select>
-      <button class="mini indigo shrink" onclick="applySelectedProfile()" title="Parar WildFly, gravar standalone.xml e subir novamente">🔄 Trocar</button>
+      <button class="mini indigo shrink" style="padding:6px 10px;" onclick="applySelectedProfile()" title="Parar WildFly, gravar standalone.xml e subir novamente">Trocar</button>
     </div>
 
-    <!-- Editor completo expansível -->
+    <!-- Editor expansível -->
     <div id="dbEditor" class="db-editor">
       <div class="row" style="margin-bottom:4px;">
-        <button class="mini" onclick="send('loadCurrentDb')">↻ Ler do standalone.xml</button>
-        <button class="mini" onclick="testTcp()">🔌 Testar TCP</button>
-        <button class="mini danger shrink" onclick="deleteSelectedProfile()" title="Excluir perfil selecionado">🗑</button>
+        <button class="mini" onclick="send('loadCurrentDb')">Ler standalone.xml</button>
+        <button class="mini" onclick="testTcp()">Testar TCP</button>
+        <button class="mini danger shrink" onclick="deleteSelectedProfile()" title="Excluir perfil selecionado">Excluir</button>
       </div>
 
-      <label>Nome do Perfil (salvo só na sua máquina)</label>
+      <label class="fld">Nome do Perfil (salvo só na sua máquina)</label>
       <div class="row">
         <input id="inpProfileName" type="text" placeholder="Ex.: Homologação ou Cópia Produção">
-        <button class="mini shrink" style="border-color:#38bdf8;color:#38bdf8;" onclick="saveProfile()">💾 Salvar Perfil</button>
+        <button class="mini sky-outline shrink" onclick="saveProfile()">Salvar Perfil</button>
       </div>
 
       <div class="row">
         <div style="flex:1.4;">
-          <label>Host / IP</label>
+          <label class="fld">Host / IP</label>
           <input id="inpHost" type="text" class="mono" oninput="syncUrlFromFields()">
         </div>
         <div style="flex:0.6;">
-          <label>Porta</label>
+          <label class="fld">Porta</label>
           <input id="inpPort" type="text" class="mono" value="1433" oninput="syncUrlFromFields()">
         </div>
       </div>
 
-      <label>DatabaseName</label>
+      <label class="fld">DatabaseName</label>
       <input id="inpDb" type="text" class="mono" oninput="syncUrlFromFields()">
 
-      <label class="check-row">
+      <label class="chk">
         <input id="chkEncrypt" type="checkbox" onchange="syncUrlFromFields()">
         <span>encrypt=true;trustServerCertificate=true</span>
       </label>
 
-      <label>String JDBC (connection-url)</label>
+      <label class="fld">String JDBC (connection-url)</label>
       <input id="inpUrl" type="text" class="mono" oninput="syncFieldsFromUrl()">
 
       <div class="row">
         <div>
-          <label>Usuário</label>
+          <label class="fld">Usuário</label>
           <input id="inpUser" type="text" class="mono" oninput="updateXmlPreview()">
         </div>
         <div>
-          <label>Senha</label>
+          <label class="fld">Senha</label>
           <div class="row" style="gap:3px;">
             <input id="inpPass" type="password" class="mono" oninput="updateXmlPreview()">
-            <button class="mini shrink" onclick="togglePass()" title="Mostrar/ocultar senha">👁</button>
+            <button class="mini shrink" onclick="togglePass()" title="Mostrar/ocultar senha">Ver</button>
           </div>
         </div>
       </div>
 
       <div class="row">
         <div>
-          <label>min-pool</label>
+          <label class="fld">min-pool</label>
           <input id="inpMinPool" type="number" value="10" oninput="updateXmlPreview()">
         </div>
         <div>
-          <label>max-pool</label>
+          <label class="fld">max-pool</label>
           <input id="inpMaxPool" type="number" value="30" oninput="updateXmlPreview()">
         </div>
         <div>
-          <label>driver</label>
+          <label class="fld">driver</label>
           <input id="inpDriver" type="text" class="mono" value="sqlserver" oninput="updateXmlPreview()">
         </div>
       </div>
 
-      <label class="check-row">
+      <label class="chk">
         <input id="chkPrefill" type="checkbox" checked onchange="updateXmlPreview()">
         <span>prefill = true</span>
       </label>
@@ -300,40 +467,84 @@
       <div id="xmlPreview" class="xml-box"></div>
 
       <div class="row" style="margin-top:8px;">
-        <button class="full primary" onclick="applyEditorDb(true)">💾 Aplicar no standalone.xml e Reiniciar WildFly</button>
+        <button class="full primary" onclick="applyEditorDb(true)">Aplicar e Reiniciar WildFly</button>
       </div>
       <div class="row" style="margin-top:5px;">
-        <button class="full" style="justify-content:center;" onclick="applyEditorDb(false)">💾 Apenas Gravar no standalone.xml (sem subir)</button>
+        <button class="full" onclick="applyEditorDb(false)">Apenas Gravar no standalone.xml</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== SERVIDOR & DEBUG ==================== -->
-  <div class="section">
-    <div class="sec-title"><span>Servidor &amp; Debug (8787)</span></div>
-    <div class="btn-grid">
-      <button class="full primary" onclick="send('startWildFlyDebug')">▶ Iniciar WildFly + Debug (8787)</button>
-      <button class="full indigo" onclick="send('attachDebugAutoSync')">🔗 Anexar Debug + Auto-Sync</button>
-      <button onclick="send('startWildFlyOnly')">▶ Só WildFly</button>
-      <button class="danger" onclick="send('stopWildFly')">⏹ Parar WildFly</button>
-      <button onclick="send('testSicaDS')">🧪 Testar SicaDS</button>
-      <button onclick="send('tailLog')">📄 server.log</button>
+  <!-- ==================== 3. PROJETO JAVA & MAVEN (NOVO!) ==================== -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        Projeto Java &amp; Maven
+      </span>
+    </div>
+    <div class="grid-2">
+      <button class="full sky-outline" onclick="send('updateMavenProject')" title="Equivalente ao Alt+F5 do Eclipse (Java: Reload Projects + Maven Refresh)">
+        <svg class="ic" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        <span class="lbl">Atualizar Projeto Maven</span>
+        <span class="kbd">Alt+F5</span>
+      </button>
+      <button onclick="send('cleanJavaWorkspace')" title="Java: Clean Java Language Server Workspace (limpa cache e recarrega)">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+        <span class="lbl">Clean Java WS</span>
+      </button>
+      <button onclick="send('metamodelo')" title="Atualiza classes Entidade_.java do SICA-commons">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        <span class="lbl">Metamodelo JPA</span>
+      </button>
     </div>
   </div>
 
-  <!-- ==================== BUILD & DEPLOY ==================== -->
-  <div class="section">
-    <div class="sec-title"><span>Build, Deploy &amp; Sync</span></div>
-    <div class="btn-grid">
-      <button class="full" style="justify-content:center;" onclick="send('runTask', { label: 'SICA: build + deploy' })">🚀 Build + ECJ + Deploy</button>
-      <button onclick="send('runTask', { label: 'SICA: build (mvn clean install)' })">🔨 Build Maven</button>
-      <button onclick="send('runTask', { label: 'SICA: recompilar no VS Code (ECJ)' })">☕ Recompilar ECJ</button>
-      <button onclick="send('runTask', { label: 'SICA: deploy (exploded)' })">📦 Deploy Exploded</button>
-      <button onclick="send('runTask', { label: 'SICA: redeploy rápido (sem Maven)' })">⚡ Redeploy Rápido</button>
-      <button onclick="send('runTask', { label: 'SICA: auto-sync (web + java)' })">🔄 Auto-Sync</button>
-      <button onclick="send('runTask', { label: 'SICA: gerar metamodelo JPA (SICA-commons)' })">🧬 Metamodelo JPA</button>
-      <button class="danger" onclick="send('cleanServer')">🧹 Limpar Servidor</button>
-      <button onclick="send('openBrowser')">🌐 Abrir SICA</button>
+  <!-- ==================== 4. BUILD, DEPLOY & SYNC ==================== -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Build, Deploy &amp; Sync
+      </span>
+    </div>
+    <div class="grid-2">
+      <button class="full" style="justify-content:center;border-color:rgba(16,185,129,0.4);color:#a7f3d0;" onclick="send('buildAndDeploy')">
+        <svg class="ic" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span class="lbl">Build + ECJ + Deploy</span>
+      </button>
+      <button onclick="send('buildMaven')">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        <span class="lbl">Build Maven</span>
+      </button>
+      <button onclick="send('recompilarEcj')">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg>
+        <span class="lbl">Recompilar ECJ</span>
+      </button>
+      <button onclick="send('deployExploded')">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        <span class="lbl">Deploy Exploded</span>
+      </button>
+      <button onclick="send('redeployRapido')">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span class="lbl">Redeploy Rápido</span>
+      </button>
+      <button onclick="send('autoSync')">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span class="lbl">Auto-Sync</span>
+      </button>
+      <button onclick="send('tailLog')">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <span class="lbl">server.log</span>
+      </button>
+      <button class="danger" onclick="send('cleanServer')">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+        <span class="lbl">Limpar WildFly</span>
+      </button>
+      <button onclick="send('openBrowser')">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        <span class="lbl">Abrir SICA</span>
+      </button>
     </div>
   </div>
 
@@ -357,7 +568,7 @@
   function toggleDbEditor() {
     const ed = document.getElementById('dbEditor');
     ed.classList.toggle('open');
-    document.getElementById('btnToggleDbEditor').textContent = ed.classList.contains('open') ? '✕ Fechar' : '⚙ Configurar';
+    document.getElementById('btnToggleDbEditor').textContent = ed.classList.contains('open') ? 'Fechar' : 'Configurar';
     if (ed.classList.contains('open')) updateXmlPreview();
   }
 
@@ -480,7 +691,7 @@
   function applySelectedProfile() {
     const name = document.getElementById('selProfile').value;
     if (!name) {
-      showToast('info', 'Selecione um perfil (ou clique em ⚙ Configurar para criar um).');
+      showToast('info', 'Selecione um perfil (ou clique em Configurar para criar um).');
       return;
     }
     send('switchProfile', { name });
@@ -519,7 +730,6 @@
   window.addEventListener('message', (event) => {
     const msg = event.data;
     if (msg.type === 'state') {
-      const prevProfilesCount = (state.profiles || []).length;
       const hadDb = !!state.currentDb;
       state = msg;
 
@@ -527,20 +737,25 @@
 
       const pillWf = document.getElementById('pillWildFly');
       pillWf.className = 'pill ' + (msg.wildFlyRunning ? 'ok' : '');
-      document.getElementById('txtWildFly').textContent = msg.wildFlyRunning ? 'WildFly: Rodando' : 'WildFly: Parado';
+      document.getElementById('txtWildFly').textContent = msg.wildFlyRunning ? 'Rodando' : 'Parado';
+
+      document.getElementById('ctaStopped').style.display = msg.wildFlyRunning ? 'none' : 'grid';
+      document.getElementById('ctaRunning').style.display = msg.wildFlyRunning ? 'grid' : 'none';
 
       const pillDbg = document.getElementById('pillDebug');
       pillDbg.className = 'pill ' + (msg.debugListening ? 'warn' : '');
       pillDbg.textContent = 'Debug :' + (msg.debugPort || 8787);
 
-      document.getElementById('pillHttp').textContent = '🌐 :' + (msg.httpPort || 8080);
-      document.getElementById('txtDeploy').textContent = 'Deploy: ' + (msg.deployState || '—');
+      document.getElementById('txtHttp').textContent = ':' + (msg.httpPort || 8080);
+
+      const depEl = document.getElementById('deployLine');
+      depEl.className = 'deploy-line ' + (msg.deployKind || '');
+      depEl.textContent = 'Deploy: ' + (msg.deployState || '—');
 
       const dbName = msg.currentDb?.DatabaseName || (msg.hasSicaDS ? 'SicaDS' : 'Não configurado');
       document.getElementById('txtActiveDb').textContent = dbName;
-      document.getElementById('txtActiveHost').textContent = msg.currentDb?.Host ? ` (${msg.currentDb.Host}:${msg.currentDb.Port || 1433})` : '';
+      document.getElementById('txtActiveHost').textContent = msg.currentDb?.Host ? `${msg.currentDb.Host}:${msg.currentDb.Port || 1433}` : '';
 
-      // Atualiza dropdown de perfis preservando seleção se o editor estiver aberto
       const sel = document.getElementById('selProfile');
       const prevVal = sel.value;
       sel.innerHTML = '<option value="">— Selecione um perfil salvo —</option>';
@@ -557,7 +772,6 @@
       if (prevVal && (msg.profiles || []).some(p => p.Name === prevVal)) sel.value = prevVal;
       else if (matchedName) sel.value = matchedName;
 
-      // Na primeira carga (ou se pediu loadCurrentDb), preenche o editor
       if (!hadDb && msg.currentDb) {
         populateEditor(msg.currentDb, matchedName || msg.currentDb.DatabaseName || '');
       }

@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const net = require('net');
 const os = require('os');
-const { execFile } = require('child_process');
+const { exec } = require('child_process');
 
 const CMD_FILE = '.sica-launcher-cmd.json';
 const ACK_FILE = '.sica-launcher-ack.json';
@@ -49,7 +49,6 @@ function loadLauncherConfig() {
 }
 
 function stripJsonComments(str) {
-  // Remove comentários // fora de strings (seguro para URLs https:// dentro de aspas)
   let out = '';
   let inStr = false;
   let esc = false;
@@ -82,10 +81,8 @@ function stripJsonComments(str) {
 function getPrimaryWorkspaceFolder() {
   const folders = vscode.workspace.workspaceFolders || [];
   if (folders.length === 0) return null;
-  // Prefere a pasta que tiver .vscode/tasks.json com SICA
   for (const f of folders) {
-    const tj = path.join(f.uri.fsPath, '.vscode', 'tasks.json');
-    if (fs.existsSync(tj)) return f;
+    if (fs.existsSync(path.join(f.uri.fsPath, '.vscode', 'tasks.json'))) return f;
   }
   return folders[0];
 }
@@ -96,10 +93,29 @@ function resolveEnv() {
   const launcherCfg = loadLauncherConfig();
 
   let javaHome = launcherCfg.Jdk8Path || '';
+  let mavenPath = launcherCfg.MavenPath || '';
   let wildFlyPath = launcherCfg.WildFlyPath || '';
   let javaOpts = DEFAULT_JAVA_OPTS;
+  let sicaWebDir = '';
+  let taskLabels = [];
 
   if (wsRoot) {
+    // Detecta pasta do código Maven (sica-web ou raiz direta)
+    if (fs.existsSync(path.join(wsRoot, 'sica-web', 'pom.xml'))) sicaWebDir = path.join(wsRoot, 'sica-web');
+    else if (fs.existsSync(path.join(wsRoot, 'pom.xml'))) sicaWebDir = wsRoot;
+
+    // Lê settings.json para maven.executable.path se existir
+    const settingsPath = path.join(wsRoot, '.vscode', 'settings.json');
+    if (fs.existsSync(settingsPath)) {
+      try {
+        const sJson = JSON.parse(stripJsonComments(fs.readFileSync(settingsPath, 'utf8')));
+        if (sJson['maven.executable.path']) {
+          const mvnCmd = String(sJson['maven.executable.path']);
+          if (fs.existsSync(mvnCmd)) mavenPath = path.dirname(path.dirname(mvnCmd));
+        }
+      } catch {}
+    }
+
     const tasksPath = path.join(wsRoot, '.vscode', 'tasks.json');
     if (fs.existsSync(tasksPath)) {
       try {
@@ -108,6 +124,9 @@ function resolveEnv() {
         if (env.JAVA_HOME) javaHome = String(env.JAVA_HOME).replace(/\$\{workspaceFolder\}/g, wsRoot);
         if (env.JBOSS_HOME) wildFlyPath = String(env.JBOSS_HOME).replace(/\$\{workspaceFolder\}/g, wsRoot);
         if (env.JAVA_OPTS) javaOpts = String(env.JAVA_OPTS);
+        if (Array.isArray(parsed?.tasks)) {
+          taskLabels = parsed.tasks.map((t) => t.label).filter(Boolean);
+        }
       } catch {}
     }
 
@@ -123,6 +142,7 @@ function resolveEnv() {
   let hasSicaDS = false;
   let currentDb = null;
   let deployState = 'Não publicado';
+  let deployKind = 'none';
 
   if (wildFlyPath && fs.existsSync(path.join(wildFlyPath, 'standalone', 'configuration', 'standalone.xml'))) {
     const xmlPath = path.join(wildFlyPath, 'standalone', 'configuration', 'standalone.xml');
@@ -141,17 +161,30 @@ function resolveEnv() {
     } catch {}
 
     const depBase = path.join(wildFlyPath, 'standalone', 'deployments', 'SICA-ear.ear');
-    if (fs.existsSync(depBase + '.deployed')) deployState = 'Publicado (.deployed)';
-    else if (fs.existsSync(depBase + '.isdeploying')) deployState = 'Publicando...';
-    else if (fs.existsSync(depBase + '.dodeploy')) deployState = 'Aguardando WildFly (.dodeploy)';
-    else if (fs.existsSync(depBase + '.failed')) deployState = 'Falhou (.failed)';
-    else if (fs.existsSync(path.join(depBase, 'SicaWeb.war'))) deployState = 'Exploded pronto';
+    if (fs.existsSync(depBase + '.deployed')) {
+      deployState = 'Publicado (.deployed)';
+      deployKind = 'ok';
+    } else if (fs.existsSync(depBase + '.isdeploying')) {
+      deployState = 'Publicando...';
+      deployKind = 'warn';
+    } else if (fs.existsSync(depBase + '.dodeploy')) {
+      deployState = 'Aguardando WildFly (.dodeploy)';
+      deployKind = 'warn';
+    } else if (fs.existsSync(depBase + '.failed')) {
+      deployState = 'Deploy falhou (.failed)';
+      deployKind = 'err';
+    } else if (fs.existsSync(path.join(depBase, 'SicaWeb.war'))) {
+      deployState = 'Exploded pronto';
+      deployKind = 'none';
+    }
   }
 
   return {
     folder,
     wsRoot,
+    sicaWebDir,
     javaHome,
+    mavenPath,
     wildFlyPath,
     javaOpts,
     httpPort,
@@ -159,7 +192,9 @@ function resolveEnv() {
     debugPort,
     hasSicaDS,
     currentDb,
-    deployState
+    deployState,
+    deployKind,
+    taskLabels
   };
 }
 
@@ -333,20 +368,26 @@ function testTcpHost(host, port, timeoutMs = 4500) {
   });
 }
 
+// CORRIGIDO: executa jboss-cli.bat direto no binDir via exec(shell: cmd.exe), evitando problemas de aspas do execFile no Windows
 function runJbossCli(envInfo, cliCommand) {
   return new Promise((resolve) => {
-    const cli = path.join(envInfo.wildFlyPath, 'bin', 'jboss-cli.bat');
+    const binDir = path.join(envInfo.wildFlyPath, 'bin');
+    const cli = path.join(binDir, 'jboss-cli.bat');
+    if (!fs.existsSync(cli)) {
+      resolve({ ok: false, stdout: '', stderr: 'jboss-cli.bat não encontrado: ' + cli });
+      return;
+    }
     const env = {
       ...process.env,
-      JAVA_HOME: envInfo.javaHome,
       JBOSS_HOME: envInfo.wildFlyPath,
       NOPAUSE: 'true',
       JAVA_OPTS: envInfo.javaOpts
     };
-    execFile(
-      'cmd.exe',
-      ['/d', '/c', `"${cli}" --connect --controller=localhost:${envInfo.managementPort} --command=${cliCommand}`],
-      { cwd: path.join(envInfo.wildFlyPath, 'bin'), env, windowsHide: true, timeout: 45000 },
+    if (envInfo.javaHome) env.JAVA_HOME = envInfo.javaHome;
+    const fullCmd = `jboss-cli.bat --connect --controller=localhost:${envInfo.managementPort} --command=${cliCommand}`;
+    exec(
+      fullCmd,
+      { cwd: binDir, env, shell: 'cmd.exe', windowsHide: true, timeout: 45000 },
       (err, stdout, stderr) => {
         resolve({ ok: !err, stdout: stdout || '', stderr: stderr || '' });
       }
@@ -354,8 +395,29 @@ function runJbossCli(envInfo, cliCommand) {
   });
 }
 
+function killWildFlyByPorts(ports) {
+  return new Promise((resolve) => {
+    const list = ports.join(',');
+    const ps = `powershell.exe -NoProfile -Command "$pids = Get-NetTCPConnection -State Listen -LocalPort ${list} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique; foreach($p in $pids){ Stop-Process -Id $p -Force -ErrorAction SilentlyContinue }"`;
+    exec(ps, { windowsHide: true, timeout: 15000 }, () => resolve());
+  });
+}
+
 function delay(ms) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+function getOrCreateTerminal(name, options) {
+  for (const t of vscode.window.terminals) {
+    if (t.name === name) {
+      try { t.dispose(); } catch {}
+    }
+  }
+  return vscode.window.createTerminal({ name, ...options });
+}
+
+function findExistingTerminal(name) {
+  return vscode.window.terminals.find((t) => t.name === name) || null;
 }
 
 function startWildFlyInTerminal(envInfo, termName = 'WildFly 18 (SICA)') {
@@ -364,25 +426,19 @@ function startWildFlyInTerminal(envInfo, termName = 'WildFly 18 (SICA)') {
     return;
   }
 
-  // Fecha terminal anterior do WildFly se existir
-  for (const t of vscode.window.terminals) {
-    if (t.name === termName) {
-      try { t.dispose(); } catch {}
-    }
-  }
-
   const binDir = path.join(envInfo.wildFlyPath, 'bin');
   const standaloneBat = path.join(binDir, 'standalone.bat');
-  const terminal = vscode.window.createTerminal({
-    name: termName,
+  const termEnv = {
+    JBOSS_HOME: envInfo.wildFlyPath,
+    NOPAUSE: 'true',
+    JAVA_OPTS: envInfo.javaOpts
+  };
+  if (envInfo.javaHome) termEnv.JAVA_HOME = envInfo.javaHome;
+
+  const terminal = getOrCreateTerminal(termName, {
     shellPath: 'cmd.exe',
     cwd: binDir,
-    env: {
-      JAVA_HOME: envInfo.javaHome,
-      JBOSS_HOME: envInfo.wildFlyPath,
-      NOPAUSE: 'true',
-      JAVA_OPTS: envInfo.javaOpts
-    }
+    env: termEnv
   });
 
   terminal.show(false);
@@ -390,31 +446,103 @@ function startWildFlyInTerminal(envInfo, termName = 'WildFly 18 (SICA)') {
 }
 
 async function stopWildFlyGracefully(envInfo) {
-  const isUp = await checkPortListening(envInfo.managementPort);
-  if (!isUp) return true;
+  const mgmtUp = await checkPortListening(envInfo.managementPort);
+  const httpUp = await checkPortListening(envInfo.httpPort);
+  if (!mgmtUp && !httpUp) return true;
 
-  await runJbossCli(envInfo, ':shutdown');
-  for (let i = 0; i < 35; i++) {
-    await delay(1000);
-    const mgmtUp = await checkPortListening(envInfo.managementPort);
-    const dbgUp = await checkPortListening(envInfo.debugPort);
-    if (!mgmtUp && !dbgUp) {
-      await delay(500);
-      return true;
+  if (mgmtUp) {
+    await runJbossCli(envInfo, ':shutdown');
+    for (let i = 0; i < 20; i++) {
+      await delay(1000);
+      const m = await checkPortListening(envInfo.managementPort);
+      const h = await checkPortListening(envInfo.httpPort);
+      const d = await checkPortListening(envInfo.debugPort);
+      if (!m && !h && !d) {
+        await delay(400);
+        return true;
+      }
     }
   }
+
+  // Fallback seguro: encerra apenas o PID das portas deste WildFly
+  await killWildFlyByPorts([envInfo.managementPort, envInfo.httpPort]);
+  await delay(1500);
+  const stillUp = (await checkPortListening(envInfo.managementPort)) || (await checkPortListening(envInfo.httpPort));
+  return !stillUp;
+}
+
+// Executa task nativa via comando oficial do VS Code (suporta dependsOn, background, inputs!) com fallback
+async function runTaskReliable(envInfo, label, fallbackTerminalFn) {
+  if (envInfo.taskLabels.includes(label)) {
+    try {
+      await vscode.commands.executeCommand('workbench.action.tasks.runTask', label);
+      return true;
+    } catch {}
+  }
+  if (fallbackTerminalFn) {
+    fallbackTerminalFn();
+    return true;
+  }
+  vscode.window.showWarningMessage(`Task "${label}" não encontrada em .vscode/tasks.json.`);
   return false;
 }
 
-async function runWorkspaceTaskByLabel(label) {
-  const tasks = await vscode.tasks.fetchTasks();
-  const found = tasks.find((t) => t.name === label);
-  if (!found) {
-    vscode.window.showWarningMessage(`Task "${label}" não encontrada em .vscode/tasks.json.`);
-    return false;
+// ==================== AÇÕES JAVA / MAVEN (ALT+F5 & CLEAN WORKSPACE) ====================
+
+async function updateMavenProject(envInfo, postToast) {
+  if (!envInfo.wsRoot) {
+    vscode.window.showWarningMessage('Abra a pasta do projeto SICA primeiro.');
+    return;
   }
-  await vscode.tasks.executeTask(found);
-  return true;
+
+  const rootPom = envInfo.sicaWebDir
+    ? path.join(envInfo.sicaWebDir, 'pom.xml')
+    : path.join(envInfo.wsRoot, 'pom.xml');
+
+  await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: 'SICA: Atualizando projeto Maven (Reload Projects)...', cancellable: false },
+    async () => {
+      try {
+        if (fs.existsSync(rootPom)) {
+          await vscode.commands.executeCommand('java.projectConfiguration.update', vscode.Uri.file(rootPom));
+        } else {
+          await vscode.commands.executeCommand('java.projectConfiguration.update');
+        }
+        try {
+          await vscode.commands.executeCommand('maven.explorer.refresh');
+        } catch {}
+        postToast('ok', 'Projeto Maven atualizado (Java: Reload Projects)!');
+      } catch (err) {
+        postToast('err', 'Falha ao atualizar projeto: ' + err.message);
+        vscode.window.showErrorMessage('Falha ao atualizar projeto Maven: ' + err.message);
+      }
+    }
+  );
+}
+
+async function cleanJavaWorkspace(postToast) {
+  try {
+    postToast('info', 'Abrindo Java: Clean Java Language Server Workspace...');
+    await vscode.commands.executeCommand('java.clean.workspace');
+  } catch (err) {
+    postToast('err', 'Extensão redhat.java não está ativa: ' + err.message);
+    vscode.window.showErrorMessage('Não foi possível executar Clean Java Workspace: ' + err.message);
+  }
+}
+
+async function recompileEcjDirect(postToast) {
+  await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: 'SICA: Recompilando workspace no VS Code (ECJ)...', cancellable: false },
+    async () => {
+      try {
+        const status = await vscode.commands.executeCommand('java.workspace.compile', true);
+        postToast('ok', `Compilação ECJ completa concluída (status ${status ?? 'OK'})!`);
+      } catch (err) {
+        postToast('err', 'Falha na compilação ECJ: ' + err.message);
+        vscode.window.showErrorMessage('Erro ao recompilar no VS Code (ECJ): ' + err.message);
+      }
+    }
+  );
 }
 
 // ==================== PONTE LEGADA DO SicaLauncher.exe ====================
@@ -441,14 +569,7 @@ function processLauncherCommandFile(vscDir) {
 
   if (data.action === 'start-wildfly') {
     const termName = data.terminalName || 'WildFly 18 (SICA)';
-    for (const t of vscode.window.terminals) {
-      if (t.name === termName) {
-        try { t.dispose(); } catch {}
-      }
-    }
-
-    const terminal = vscode.window.createTerminal({
-      name: termName,
+    const terminal = getOrCreateTerminal(termName, {
       shellPath: 'cmd.exe',
       cwd: data.binDir || undefined,
       env: data.env || undefined
@@ -495,12 +616,18 @@ class SicaPanelProvider {
     }
   }
 
+  postToast(kind, text) {
+    this.post({ type: 'toast', kind, text });
+  }
+
   async pushState() {
     const env = resolveEnv();
-    const [wildFlyRunning, debugListening] = await Promise.all([
+    const [mgmtRunning, httpRunning, debugListening] = await Promise.all([
       checkPortListening(env.managementPort),
+      checkPortListening(env.httpPort),
       checkPortListening(env.debugPort)
     ]);
+    const wildFlyRunning = mgmtRunning || httpRunning;
     const profiles = loadProfiles();
 
     const state = {
@@ -513,6 +640,7 @@ class SicaPanelProvider {
       hasSicaDS: env.hasSicaDS,
       currentDb: env.currentDb,
       deployState: env.deployState,
+      deployKind: env.deployKind,
       wildFlyRunning,
       debugListening,
       profiles
@@ -526,7 +654,7 @@ class SicaPanelProvider {
   async switchAndRestart(settings, profileName, restartWildFly) {
     const env = resolveEnv();
     if (!env.wildFlyPath) {
-      this.post({ type: 'toast', kind: 'err', text: 'WildFly não encontrado neste workspace.' });
+      this.postToast('err', 'WildFly não encontrado neste workspace.');
       return;
     }
 
@@ -536,13 +664,13 @@ class SicaPanelProvider {
       { location: vscode.ProgressLocation.Notification, title: `SICA: Aplicando banco ${label}...`, cancellable: false },
       async (progress) => {
         try {
-          const isRunning = await checkPortListening(env.managementPort);
+          const isRunning = (await checkPortListening(env.managementPort)) || (await checkPortListening(env.httpPort));
           if (isRunning) {
             progress.report({ message: 'Parando WildFly...' });
-            this.post({ type: 'toast', kind: 'info', text: 'Parando WildFly para trocar o banco...' });
+            this.postToast('info', 'Parando WildFly para trocar o banco...');
             const stopped = await stopWildFlyGracefully(env);
             if (!stopped) {
-              this.post({ type: 'toast', kind: 'err', text: 'Não foi possível parar o WildFly.' });
+              this.postToast('err', 'Não foi possível parar o WildFly.');
               vscode.window.showErrorMessage('Não foi possível parar o WildFly antes de trocar o banco.');
               return;
             }
@@ -554,13 +682,13 @@ class SicaPanelProvider {
           if (restartWildFly) {
             progress.report({ message: 'Subindo WildFly no terminal integrado...' });
             startWildFlyInTerminal(env);
-            this.post({ type: 'toast', kind: 'ok', text: `Banco trocado para ${label}! WildFly subindo no terminal do VS Code.` });
+            this.postToast('ok', `Banco trocado para ${label}! WildFly subindo com debug 8787.`);
             vscode.window.showInformationMessage(`SICA: Banco alterado para ${label} e WildFly reiniciado no terminal!`);
           } else {
-            this.post({ type: 'toast', kind: 'ok', text: `SicaDS (${label}) gravado no standalone.xml!` });
+            this.postToast('ok', `SicaDS (${label}) gravado no standalone.xml!`);
           }
         } catch (err) {
-          this.post({ type: 'toast', kind: 'err', text: 'Erro ao gravar SicaDS: ' + err.message });
+          this.postToast('err', 'Erro ao gravar SicaDS: ' + err.message);
           vscode.window.showErrorMessage('Erro ao gravar SicaDS: ' + err.message);
         }
       }
@@ -590,7 +718,7 @@ class SicaPanelProvider {
             profileName: match ? match.Name : (env.currentDb.DatabaseName || '')
           });
         } else {
-          this.post({ type: 'toast', kind: 'err', text: 'SicaDS não encontrado no standalone.xml.' });
+          this.postToast('err', 'SicaDS não encontrado no standalone.xml.');
         }
         break;
       }
@@ -602,7 +730,7 @@ class SicaPanelProvider {
         if (idx >= 0) list[idx] = item;
         else list.push(item);
         saveProfiles(list);
-        this.post({ type: 'toast', kind: 'ok', text: `Perfil "${msg.name}" salvo localmente!` });
+        this.postToast('ok', `Perfil "${msg.name}" salvo localmente!`);
         await this.pushState();
         break;
       }
@@ -610,7 +738,7 @@ class SicaPanelProvider {
       case 'deleteProfile': {
         const list = loadProfiles().filter((p) => (p.Name || '').toLowerCase() !== msg.name.toLowerCase());
         saveProfiles(list);
-        this.post({ type: 'toast', kind: 'info', text: `Perfil "${msg.name}" removido.` });
+        this.postToast('info', `Perfil "${msg.name}" removido.`);
         await this.pushState();
         break;
       }
@@ -618,60 +746,81 @@ class SicaPanelProvider {
       case 'switchProfile': {
         const prof = loadProfiles().find((p) => p.Name === msg.name);
         if (!prof) {
-          this.post({ type: 'toast', kind: 'err', text: 'Perfil não encontrado.' });
+          this.postToast('err', 'Perfil não encontrado.');
           return;
         }
         await this.switchAndRestart(prof.Settings, prof.Name, true);
         break;
       }
 
-      case 'applyDb': {
+      case 'applyDb':
         await this.switchAndRestart(msg.settings, msg.profileName, !!msg.restartWildFly);
         break;
-      }
 
       case 'testTcp': {
         if (!msg.host) {
-          this.post({ type: 'toast', kind: 'err', text: 'Informe o Host/IP para testar.' });
+          this.postToast('err', 'Informe o Host/IP para testar.');
           return;
         }
-        this.post({ type: 'toast', kind: 'info', text: `Testando ${msg.host}:${msg.port}...` });
+        this.postToast('info', `Testando ${msg.host}:${msg.port}...`);
         const res = await testTcpHost(msg.host, msg.port);
-        if (res.ok) {
-          this.post({ type: 'toast', kind: 'ok', text: `✔ Porta ${msg.host}:${msg.port} acessível (${res.ms} ms)!` });
-        } else {
-          this.post({ type: 'toast', kind: 'err', text: `✖ Falha em ${msg.host}:${msg.port}: ${res.error}` });
-        }
+        this.postToast(
+          res.ok ? 'ok' : 'err',
+          res.ok ? `Porta ${msg.host}:${msg.port} acessível (${res.ms} ms)!` : `Falha em ${msg.host}:${msg.port}: ${res.error}`
+        );
         break;
       }
 
       case 'startWildFlyDebug': {
-        if (!env.folder) return;
-        const ok = await vscode.debug.startDebugging(env.folder, 'WildFly: iniciar + debug (8787)');
-        if (!ok) startWildFlyInTerminal(env);
+        const running = (await checkPortListening(env.managementPort)) || (await checkPortListening(env.httpPort));
+        if (running) {
+          const dbgOpen = await checkPortListening(env.debugPort);
+          if (dbgOpen) {
+            await this.attachDebugger(env, true);
+          } else {
+            this.postToast('warn', 'WildFly já está rodando SEM debug 8787. Clique em Reiniciar para subir com debug!');
+          }
+          return;
+        }
+        if (env.folder) {
+          const ok = await vscode.debug.startDebugging(env.folder, 'WildFly: iniciar + debug (8787)');
+          if (!ok) {
+            startWildFlyInTerminal(env);
+            this.postToast('info', 'WildFly iniciado no terminal com --debug 8787.');
+          }
+        } else {
+          startWildFlyInTerminal(env);
+        }
         break;
       }
 
       case 'attachDebugAutoSync': {
-        if (!env.folder) return;
-        await vscode.debug.startDebugging(env.folder, 'WildFly: anexar debug + auto-sync');
+        await this.attachDebugger(env, true);
         break;
       }
 
       case 'startWildFlyOnly': {
         startWildFlyInTerminal(env);
-        this.post({ type: 'toast', kind: 'info', text: 'WildFly iniciando no terminal integrado...' });
+        this.postToast('info', 'WildFly iniciando no terminal integrado (--debug 8787)...');
+        break;
+      }
+
+      case 'restartWildFly': {
+        this.postToast('info', 'Reiniciando WildFly com debug 8787...');
+        await stopWildFlyGracefully(env);
+        startWildFlyInTerminal(env);
+        this.postToast('ok', 'WildFly reiniciando no terminal integrado!');
+        await this.pushState();
         break;
       }
 
       case 'stopWildFly': {
-        this.post({ type: 'toast', kind: 'info', text: 'Parando WildFly...' });
+        this.postToast('info', 'Parando WildFly...');
         const stopped = await stopWildFlyGracefully(env);
-        this.post({
-          type: 'toast',
-          kind: stopped ? 'ok' : 'err',
-          text: stopped ? 'WildFly parado com sucesso.' : 'Não foi possível confirmar a parada do WildFly.'
-        });
+        this.postToast(
+          stopped ? 'ok' : 'err',
+          stopped ? 'WildFly parado com sucesso.' : 'Não foi possível confirmar a parada do WildFly.'
+        );
         await this.pushState();
         break;
       }
@@ -679,33 +828,44 @@ class SicaPanelProvider {
       case 'testSicaDS': {
         const up = await checkPortListening(env.managementPort);
         if (!up) {
-          this.post({ type: 'toast', kind: 'err', text: 'Inicie o WildFly primeiro para testar o SicaDS.' });
+          this.postToast('err', 'Inicie o WildFly primeiro para testar o SicaDS.');
           return;
         }
-        this.post({ type: 'toast', kind: 'info', text: 'Testando pool java:/SicaDS...' });
+        this.postToast('info', 'Testando pool java:/SicaDS...');
         const res = await runJbossCli(env, '/subsystem=datasources/data-source=SicaDS:test-connection-in-pool');
         const ok = res.ok && res.stdout.includes('"success"');
-        this.post({
-          type: 'toast',
-          kind: ok ? 'ok' : 'err',
-          text: ok ? '✔ SicaDS conectado com sucesso!' : '✖ Falha no teste SicaDS (verifique VPN/credenciais).'
-        });
+        this.postToast(
+          ok ? 'ok' : 'err',
+          ok ? 'SicaDS conectado com sucesso!' : `Falha no SicaDS: ${(res.stderr || res.stdout || 'verifique VPN/credenciais').slice(0, 140)}`
+        );
         break;
       }
 
       case 'tailLog': {
-        await runWorkspaceTaskByLabel('WildFly: acompanhar server.log');
+        const logPath = env.wildFlyPath ? path.join(env.wildFlyPath, 'standalone', 'log', 'server.log') : '';
+        if (!logPath || !fs.existsSync(logPath)) {
+          this.postToast('err', 'server.log ainda não existe. Inicie o WildFly primeiro.');
+          return;
+        }
+        const existing = findExistingTerminal('WildFly: server.log');
+        if (existing) {
+          existing.show(false);
+          return;
+        }
+        const t = vscode.window.createTerminal({ name: 'WildFly: server.log' });
+        t.show(false);
+        t.sendText(`powershell.exe -NoProfile -Command "Get-Content '${logPath}' -Tail 200 -Wait"`, true);
         break;
       }
 
       case 'cleanServer': {
-        const up = await checkPortListening(env.managementPort);
+        const up = (await checkPortListening(env.managementPort)) || (await checkPortListening(env.httpPort));
         if (up) {
-          this.post({ type: 'toast', kind: 'err', text: 'Pare o WildFly antes de limpar o servidor.' });
+          this.postToast('err', 'Pare o WildFly antes de limpar o servidor.');
           return;
         }
         const ans = await vscode.window.showWarningMessage(
-          'Apagar deployments, log, tmp, timer-service-data e wsdl do WildFly? (standalone.xml e módulos são mantidos)',
+          'Apagar deployments, log, tmp, timer-service-data e wsdl do WildFly? (standalone.xml e módulos são preservados)',
           { modal: true },
           'Sim, limpar'
         );
@@ -713,27 +873,143 @@ class SicaPanelProvider {
 
         const script = path.join(env.wsRoot, '.vscode', 'scripts', 'wildfly-limpar.ps1');
         if (fs.existsSync(script)) {
-          const term = vscode.window.createTerminal({ name: 'WildFly: Limpar' });
+          const term = getOrCreateTerminal('WildFly: Limpar', {});
           term.show(false);
           term.sendText(
             `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${script}" -JbossHome "${env.wildFlyPath}" -Confirmacao Sim`,
             true
           );
+          this.postToast('ok', 'Limpeza iniciada no terminal.');
         } else {
-          await runWorkspaceTaskByLabel('WildFly: limpar servidor');
+          await runTaskReliable(env, 'WildFly: limpar servidor');
         }
         break;
       }
 
-      case 'runTask': {
-        await runWorkspaceTaskByLabel(msg.label);
+      // ===== BUILD, ECJ, DEPLOY, SYNC, PROJETO MAVEN =====
+
+      case 'recompilarEcj':
+        await recompileEcjDirect((k, t) => this.postToast(k, t));
+        break;
+
+      case 'updateMavenProject':
+        await updateMavenProject(env, (k, t) => this.postToast(k, t));
+        break;
+
+      case 'cleanJavaWorkspace':
+        await cleanJavaWorkspace((k, t) => this.postToast(k, t));
+        break;
+
+      case 'buildMaven':
+        await runTaskReliable(env, 'SICA: build (mvn clean install)', () => {
+          const mvnExe = env.mavenPath && fs.existsSync(path.join(env.mavenPath, 'bin', 'mvn.cmd'))
+            ? `"${path.join(env.mavenPath, 'bin', 'mvn.cmd')}"`
+            : 'mvn';
+          const termEnv = env.javaHome ? { JAVA_HOME: env.javaHome } : undefined;
+          const t = getOrCreateTerminal('SICA: Build Maven', {
+            shellPath: 'cmd.exe',
+            cwd: env.sicaWebDir || env.wsRoot,
+            env: termEnv
+          });
+          t.show(false);
+          t.sendText(`${mvnExe} -B clean install -DskipTests`, true);
+        });
+        break;
+
+      case 'deployExploded':
+        await runTaskReliable(env, 'SICA: deploy (exploded)', () => this.runDeployScript(env, 'Completo'));
+        break;
+
+      case 'buildAndDeploy':
+        await runTaskReliable(env, 'SICA: build + deploy', () => {
+          const mvnExe = env.mavenPath && fs.existsSync(path.join(env.mavenPath, 'bin', 'mvn.cmd'))
+            ? `"${path.join(env.mavenPath, 'bin', 'mvn.cmd')}"`
+            : 'mvn';
+          const script = path.join(env.wsRoot, '.vscode', 'scripts', 'sica-deploy.ps1');
+          const depDir = path.join(env.wildFlyPath, 'standalone', 'deployments');
+          const termEnv = env.javaHome ? { JAVA_HOME: env.javaHome } : undefined;
+          const t = getOrCreateTerminal('SICA: Build + Deploy', {
+            shellPath: 'cmd.exe',
+            cwd: env.sicaWebDir || env.wsRoot,
+            env: termEnv
+          });
+          t.show(false);
+          if (fs.existsSync(script)) {
+            t.sendText(
+              `${mvnExe} -B clean install -DskipTests && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${script}" -Modo Completo -SicaWebDir "${env.sicaWebDir}" -Deployments "${depDir}"`,
+              true
+            );
+          } else {
+            t.sendText(`${mvnExe} -B clean install -DskipTests`, true);
+          }
+        });
+        break;
+
+      case 'redeployRapido':
+        await runTaskReliable(env, 'SICA: redeploy rápido (sem Maven)', () => this.runDeployScript(env, 'Redeploy'));
+        break;
+
+      case 'autoSync': {
+        const existing = findExistingTerminal('SICA: auto-sync (web + java)');
+        if (existing) {
+          existing.show(false);
+          this.postToast('info', 'Auto-Sync já está aberto no terminal.');
+          return;
+        }
+        await runTaskReliable(env, 'SICA: auto-sync (web + java)', () => this.runDeployScript(env, 'Watch'));
         break;
       }
 
-      case 'openBrowser': {
+      case 'metamodelo':
+        await runTaskReliable(env, 'SICA: gerar metamodelo JPA (SICA-commons)', () => {
+          const script = path.join(env.wsRoot, '.vscode', 'scripts', 'sica-metamodelo.ps1');
+          const t = getOrCreateTerminal('SICA: Metamodelo JPA', { env: { JAVA_HOME: env.javaHome } });
+          t.show(false);
+          t.sendText(`powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${script}"`, true);
+        });
+        break;
+
+      case 'openBrowser':
         vscode.env.openExternal(vscode.Uri.parse(`http://localhost:${env.httpPort}/`));
         break;
+    }
+  }
+
+  runDeployScript(env, modo) {
+    const script = path.join(env.wsRoot, '.vscode', 'scripts', 'sica-deploy.ps1');
+    if (!fs.existsSync(script)) {
+      this.postToast('err', 'Script .vscode/scripts/sica-deploy.ps1 não encontrado.');
+      return;
+    }
+    const depDir = path.join(env.wildFlyPath, 'standalone', 'deployments');
+    const termEnv = env.javaHome ? { JAVA_HOME: env.javaHome } : undefined;
+    const t = getOrCreateTerminal(`SICA: Deploy (${modo})`, { cwd: env.wsRoot, env: termEnv });
+    t.show(false);
+    t.sendText(
+      `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${script}" -Modo ${modo} -SicaWebDir "${env.sicaWebDir}" -Deployments "${depDir}"`,
+      true
+    );
+  }
+
+  async attachDebugger(env, withAutoSync) {
+    const dbgOpen = await checkPortListening(env.debugPort);
+    if (!dbgOpen) {
+      this.postToast('err', `Porta debug ${env.debugPort} não está aberta. Inicie ou reinicie o WildFly com Debug (8787)!`);
+      return;
+    }
+    if (env.folder) {
+      const cfgName = withAutoSync ? 'WildFly: anexar debug + auto-sync' : 'WildFly: anexar debug (servidor já iniciado)';
+      const ok = await vscode.debug.startDebugging(env.folder, cfgName);
+      if (!ok) {
+        await vscode.debug.startDebugging(env.folder, {
+          type: 'java',
+          name: 'WildFly Debug (8787)',
+          request: 'attach',
+          hostName: 'localhost',
+          port: env.debugPort
+        });
       }
+      this.postToast('ok', 'Debugger anexado na porta 8787!');
     }
   }
 }
@@ -741,7 +1017,6 @@ class SicaPanelProvider {
 // ==================== ACTIVATE ====================
 
 function activate(context) {
-  // Status Bar: Banco ativo + Status do WildFly
   const sbServer = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
   sbServer.command = 'sicaPanel.openPanel';
   sbServer.tooltip = 'Abrir Painel SICA na barra lateral';
@@ -757,7 +1032,6 @@ function activate(context) {
       return;
     }
     sbServer.text = st.wildFlyRunning ? `$(pulse) SICA :${st.httpPort}` : '$(debug-stop) SICA: Parado';
-    sbServer.backgroundColor = undefined;
     sbServer.show();
 
     const dbName = st.currentDb?.DatabaseName || (st.hasSicaDS ? 'SicaDS' : 'Sem banco');
@@ -777,20 +1051,23 @@ function activate(context) {
       vscode.commands.executeCommand('workbench.view.extension.sica-panel-container');
     }),
     vscode.commands.registerCommand('sicaPanel.startWildFlyDebug', async () => {
-      const env = resolveEnv();
-      if (env.folder) await vscode.debug.startDebugging(env.folder, 'WildFly: iniciar + debug (8787)');
+      await provider.handleMessage({ type: 'startWildFlyDebug' });
     }),
     vscode.commands.registerCommand('sicaPanel.stopWildFly', async () => {
-      const env = resolveEnv();
-      await stopWildFlyGracefully(env);
-      provider.pushState();
+      await provider.handleMessage({ type: 'stopWildFly' });
+    }),
+    vscode.commands.registerCommand('sicaPanel.updateMavenProject', async () => {
+      await updateMavenProject(resolveEnv(), (k, t) => provider.postToast(k, t));
+    }),
+    vscode.commands.registerCommand('sicaPanel.cleanJavaWorkspace', async () => {
+      await cleanJavaWorkspace((k, t) => provider.postToast(k, t));
     }),
     vscode.commands.registerCommand('sicaPanel.switchDatabase', async () => {
       const env = resolveEnv();
       const profiles = loadProfiles();
       if (profiles.length === 0) {
         vscode.commands.executeCommand('workbench.view.extension.sica-panel-container');
-        vscode.window.showInformationMessage('Nenhum perfil salvo ainda — abra o Painel SICA > Banco de Dados > ⚙ Configurar para criar seus perfis.');
+        vscode.window.showInformationMessage('Nenhum perfil salvo ainda — abra o Painel SICA > Banco de Dados > Configurar.');
         return;
       }
 
@@ -819,12 +1096,11 @@ function activate(context) {
     })
   );
 
-  // Atualiza status ao vivo a cada 4 segundos
   provider.pushState();
   const pollTimer = setInterval(() => provider.pushState(), 4000);
   context.subscriptions.push({ dispose: () => clearInterval(pollTimer) });
 
-  // Mantém a ponte de comandos do SicaLauncher.exe
+  // Ponte de comandos do SicaLauncher.exe
   const folders = vscode.workspace.workspaceFolders || [];
   for (const folder of folders) {
     const vscDir = path.join(folder.uri.fsPath, '.vscode');
